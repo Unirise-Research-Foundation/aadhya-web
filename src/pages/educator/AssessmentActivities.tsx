@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, Pencil, Trash2, X } from 'lucide-react'
+import type { IconName } from 'lucide-react/dynamic'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -393,8 +394,8 @@ export default function AssessmentActivities() {
               <div className='space-y-2'>
                 <Label>Icon</Label>
                 <IconPicker
-                  value={formData.icon}
-                  onChange={name => setFormData(f => ({ ...f, icon: name }))}
+                  value={(formData.icon || undefined) as IconName | undefined}
+                  onValueChange={name => setFormData(f => ({ ...f, icon: name }))}
                 />
               </div>
             </div>

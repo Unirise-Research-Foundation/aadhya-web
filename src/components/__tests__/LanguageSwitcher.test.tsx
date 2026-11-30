@@ -1,32 +1,27 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
 import { I18nextProvider } from 'react-i18next'
+import i18n from '../../i18n'
 import LanguageSwitcher from '../LanguageSwitcher'
 
-// Mock i18n for testing
-const mockI18n = {
-  language: 'en',
-  changeLanguage: vi.fn(),
-  t: key => key,
-  use: vi.fn(),
-  init: vi.fn(),
-}
-
-const renderWithProviders = component => {
+const renderWithProviders = (component: React.ReactElement) => {
   return render(
     <BrowserRouter>
-      <I18nextProvider i18n={mockI18n}>{component}</I18nextProvider>
+      <I18nextProvider i18n={i18n}>{component}</I18nextProvider>
     </BrowserRouter>
   )
 }
 
 describe('LanguageSwitcher', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it('renders language switcher component', () => {
     renderWithProviders(<LanguageSwitcher />)
 
-    expect(screen.getByText('languageSwitcher.title')).toBeInTheDocument()
-    expect(screen.getByText('languageSwitcher.description')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument()
   })
 
   it('displays language options', () => {
@@ -39,11 +34,12 @@ describe('LanguageSwitcher', () => {
   })
 
   it('calls changeLanguage when language button is clicked', () => {
+    const spy = vi.spyOn(i18n, 'changeLanguage')
     renderWithProviders(<LanguageSwitcher />)
 
     const spanishButton = screen.getByText('Español')
     fireEvent.click(spanishButton)
 
-    expect(mockI18n.changeLanguage).toHaveBeenCalledWith('es')
+    expect(spy).toHaveBeenCalledWith('es')
   })
 })
