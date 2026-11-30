@@ -9,13 +9,13 @@ describe('ContactForm', () => {
     render(<ContactForm />)
 
     expect(
-      screen.getByRole('heading', { name: /contact form/i })
+      screen.getByRole('heading', { name: /contact\.title/i })
     ).toBeInTheDocument()
     expect(screen.getByLabelText(/name/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/email/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/subject/i)).toBeInTheDocument()
     expect(screen.getByLabelText(/message/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /submit/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /contact\.form\.submit/i })).toBeInTheDocument()
   })
 
   it('shows validation errors for empty fields', async () => {
@@ -99,12 +99,12 @@ describe('ContactForm', () => {
     await user.click(submitButton)
 
     // Check that submit button shows loading state
-    expect(screen.getByText(/submitting.../i)).toBeInTheDocument()
+    expect(screen.getByText(/contact\.form\.submitting/i)).toBeInTheDocument()
 
     // Wait for form submission to complete
     await waitFor(
       () => {
-        expect(alertSpy).toHaveBeenCalledWith('Form submitted successfully!')
+        expect(alertSpy).toHaveBeenCalledWith('contact.form.success')
       },
       { timeout: 2000 }
     )

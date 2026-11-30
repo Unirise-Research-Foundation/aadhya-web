@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { ThemeProvider } from '../contexts/ThemeContext'
 
 // Create a custom render function that includes providers
 export function renderWithProviders(ui, options = {}) {
@@ -19,9 +20,11 @@ export function renderWithProviders(ui, options = {}) {
 
   function Wrapper({ children }) {
     return (
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>{children}</BrowserRouter>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>{children}</BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
     )
   }
 

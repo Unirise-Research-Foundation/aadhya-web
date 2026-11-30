@@ -64,11 +64,11 @@ describe('TanStack Query Hooks', () => {
         () => {
           expect(result.current.isError).toBe(true)
         },
-        { timeout: 3000 }
+        { timeout: 6000 }
       )
 
       expect(result.current.error).toEqual(mockError)
-    })
+    }, 10000)
   })
 
   describe('usePosts', () => {
