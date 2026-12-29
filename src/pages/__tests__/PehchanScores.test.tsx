@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
 import { render } from '@/test/utils'
@@ -18,6 +19,8 @@ import IntelligenceProfile from '@/pages/person/pehchan/plan/IntelligenceProfile
 import LearningStyles from '@/pages/person/pehchan/plan/LearningStyles'
 import PlanOverview from '@/pages/person/pehchan/plan/PlanOverview'
 import TopStrengths from '@/pages/person/pehchan/plan/TopStrengths'
+import { useIntelligenceScores } from '@/hooks/useProfileScores'
+import { getTopIntelligences } from '@/lib/mi-scoring'
 import { activitiesApi } from '@/services/activitiesApi'
 import { authService } from '@/services/authService'
 import { educatorApi, type LensBand } from '@/services/educatorApi'
@@ -30,6 +33,7 @@ vi.mock('@/services/educatorApi')
 vi.mock('@/components/dots/Dot', () => ({
   Dot: ({ data }: { data: DotData }) => (
     <div>
+      <p>{data.smallText}</p>
       {[data.largeText ?? []].flat().map(t => (
         <p key={t}>{t}</p>
       ))}
@@ -237,6 +241,65 @@ describe('new scoring', () => {
     ).toBeInTheDocument()
   })
 
+  it('puts a strong area before an emerging one when there are no numbers', async () => {
+    newScoring()
+    vi.mocked(educatorApi.fetchLensResults).mockResolvedValue({
+      scoringModel: 'EVIDENCE_STEP',
+      results: [
+        band('SPATIAL', 'YELLOW', 'Emerging'),
+        band('MUSICAL', 'GREEN', 'Strong'),
+      ],
+    })
+    const Ranked = () => {
+      const { data } = useIntelligenceScores()
+      return getTopIntelligences(data?.ranking ?? {}).map(t => (
+        <p key={t.domain}>{t.domain}</p>
+      ))
+    }
+    open(Ranked)
+    const names = await screen.findAllByText(/MUSICAL|SPATIAL/)
+    expect(names.map(n => n.textContent)).toEqual(['MUSICAL', 'SPATIAL'])
+  })
+
+  it('names the best physical area for someone who sees bands only', async () => {
+    newScoring()
+    open(Stats)
+    expect(
+      await screen.findByText('Hearing is your strongest physical area.')
+    ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['physical', Physical],
+    ['stats', Stats],
+  ])('%s: asks for new results each time it opens', async (_n, Page) => {
+    newScoring()
+    // Keeps results for 5 minutes, as in the app
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
+    })
+    const visit = async () => {
+      const page = render(
+        <QueryClientProvider client={client}>
+          <Page />
+        </QueryClientProvider>
+      )
+      await screen.findAllByText(/^Physical: |Emerging physical note/)
+      await waitFor(() => expect(client.isFetching()).toBe(0))
+      page.unmount()
+    }
+    await visit()
+    vi.clearAllMocks()
+    newScoring()
+    await visit()
+    expect(educatorApi.fetchPhysicalResults).toHaveBeenCalledTimes(1)
+    expect(
+      Page === Physical
+        ? activitiesApi.fetchMyResponses
+        : educatorApi.fetchLensResults
+    ).toHaveBeenCalledTimes(1)
+  })
+
   it('shows one area as its band', async () => {
     newScoring()
     render(
@@ -268,6 +331,34 @@ describe('old scoring', () => {
       expect(educatorApi.fetchLensResults).not.toHaveBeenCalled()
     }
   )
+
+  it.each([
+    ['dashboard', Dashboard],
+    ['stats', Stats],
+    ['full profile', IntelligenceProfile],
+  ])('%s: calls no physical area strong without a band', async (_n, Page) => {
+    vi.mocked(educatorApi.fetchLensResults).mockResolvedValue({
+      scoringModel: 'LEGACY_SUM',
+      results: ['MUSICAL', 'SPATIAL', 'LINGUISTIC'].map(key =>
+        band(key, 'UNDER_RESEARCH', 'Under Research', 71)
+      ),
+    })
+    vi.mocked(educatorApi.fetchPhysicalResults).mockResolvedValue({
+      scoringModel: 'LEGACY_SUM',
+      results: ['vision', 'hearing', 'movement'].map(attribute => ({
+        attribute,
+        band: 'UNDER_RESEARCH',
+        bandLabel: 'Under Research',
+        guidance: '',
+        score: 55,
+      })),
+    })
+    open(Page, true)
+    await screen.findAllByText(/^Physical: Vision \(Under Research\)/)
+    expect(
+      screen.queryByText(/strongest physical|On the physical side/)
+    ).toBeNull()
+  })
 
   it('draws the chosen student for a teacher and refuses a parent', async () => {
     vi.mocked(educatorApi.fetchLensResults).mockResolvedValue({

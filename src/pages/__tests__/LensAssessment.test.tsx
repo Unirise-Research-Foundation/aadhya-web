@@ -57,6 +57,7 @@ describe('Lens page', () => {
     vi.clearAllMocks()
     vi.mocked(authService.getUser).mockReturnValue(student)
     vi.mocked(lensApi.submitAnswer).mockResolvedValue(undefined)
+    vi.mocked(lensApi.fetchMyAnswers).mockResolvedValue([])
     vi.mocked(lensApi.fetchInstrument).mockResolvedValue({
       instrument: {
         code: 'EBA_OBS',
@@ -181,6 +182,54 @@ describe('Lens page', () => {
     )
     expect(await agree()).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled()
+  })
+
+  it('saves quick clicks one after the other, so the last one counts', async () => {
+    const user = userEvent.setup()
+    let finishFirst = () => {}
+    vi.mocked(lensApi.submitAnswer).mockReturnValueOnce(
+      new Promise(resolve => {
+        finishFirst = () => resolve(undefined)
+      })
+    )
+    open(student)
+    await user.click(await agree())
+    const disagree = screen.getAllByRole('button', {
+      name: 'Completely disagree',
+    })[1]
+    await user.click(disagree)
+    expect(lensApi.submitAnswer).toHaveBeenCalledTimes(1)
+
+    finishFirst()
+    await vi.waitFor(() =>
+      expect(disagree).toHaveAttribute('aria-pressed', 'true')
+    )
+    expect(vi.mocked(lensApi.submitAnswer).mock.calls.map(c => c[1])).toEqual([
+      1, 5,
+    ])
+  })
+
+  it('shows the answers saved before the page was opened', async () => {
+    vi.mocked(lensApi.fetchMyAnswers).mockResolvedValue([
+      // A session note, then the newest answer first
+      { activityId: null, responseData: {} },
+      { activityId: 'act-2', responseData: { optionValue: 1 } },
+      { activityId: 'act-2', responseData: { optionValue: 5 } },
+      { activityId: 'another-sheet', responseData: { optionValue: 1 } },
+    ])
+    open(student)
+    expect(await screen.findByText('1 of 2 answered')).toBeInTheDocument()
+    expect(await agree()).toHaveAttribute('aria-pressed', 'true')
+    expect(lensApi.fetchMyAnswers).toHaveBeenCalledWith('s1')
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeEnabled()
+  })
+
+  it('says so when the saved answers do not load', async () => {
+    vi.mocked(lensApi.fetchMyAnswers).mockRejectedValue(new Error('No network'))
+    open(student)
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your saved answers could not be loaded: No network'
+    )
   })
 
   it('refuses to open when a statement has no stored question', async () => {

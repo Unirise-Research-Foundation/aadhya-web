@@ -44,6 +44,9 @@ export default function Activities() {
   const [error, setError] = useState<string | null>(null)
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const [reloadKey, setReloadKey] = useState(0)
+  const savedAnswersRef = useRef<Record<string, number>>({})
+  const lastClickRef = useRef<Record<string, number>>({})
+  const lastSaveRef = useRef(Promise.resolve())
   const activityStartTimesRef = useRef<Record<string, number>>({})
   const setFocusRef = useRef<((pos: FocusPosition) => void) | undefined>(
     undefined
@@ -84,6 +87,7 @@ export default function Activities() {
 
         const responsesData =
           (responsesRes as { data?: unknown[] }).data ?? responsesRes
+        savedAnswersRef.current = {}
         if (Array.isArray(responsesData) && responsesData.length > 0) {
           const saved: Record<string, number> = {}
           responsesData.forEach(
@@ -102,7 +106,8 @@ export default function Activities() {
               }
             }
           )
-          setAnswers(saved)
+          savedAnswersRef.current = saved
+          setAnswers({ ...saved })
         }
       } catch (err) {
         console.error('Error loading activities:', err)
@@ -157,26 +162,38 @@ export default function Activities() {
   }, [resetState])
 
   const handleAnswerSelect = useCallback(
-    async (activityId: string, value: number) => {
+    (activityId: string, value: number) => {
       const startTime = activityStartTimesRef.current[activityId]
       const timeSpentSeconds = startTime
         ? Math.round((Date.now() - startTime) / 1000)
         : undefined
       setAnswers(prev => ({ ...prev, [activityId]: value }))
       setFocusRef.current?.({ section: 'content', zone: 'main', index: 0 })
-      try {
-        await activitiesApi.submitAnswer(
-          activityId,
-          value,
-          timeSpentSeconds,
-          studentId
-        )
-        setSaveError(null)
-      } catch (err) {
-        console.error('Error submitting answer:', err)
-        setSaveError((err as Error).message)
-        setAnswers(({ [activityId]: _unsaved, ...saved }) => saved)
+      const click = (lastClickRef.current[activityId] ?? 0) + 1
+      lastClickRef.current[activityId] = click
+      const save = async () => {
+        try {
+          await activitiesApi.submitAnswer(
+            activityId,
+            value,
+            timeSpentSeconds,
+            studentId
+          )
+          savedAnswersRef.current[activityId] = value
+          setSaveError(null)
+        } catch (err) {
+          console.error('Error submitting answer:', err)
+          setSaveError((err as Error).message)
+          // A later click shows its own answer
+          if (lastClickRef.current[activityId] !== click) return
+          const saved = savedAnswersRef.current[activityId]
+          setAnswers(({ [activityId]: _unsaved, ...others }) =>
+            saved === undefined ? others : { ...others, [activityId]: saved }
+          )
+        }
       }
+      // One at a time, so that the last click is also the last one saved
+      lastSaveRef.current = lastSaveRef.current.then(save)
     },
     [studentId]
   )

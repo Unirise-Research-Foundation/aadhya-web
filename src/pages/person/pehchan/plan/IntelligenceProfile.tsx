@@ -23,6 +23,7 @@ import type { DotData } from '@/types/dot'
 import {
   bandSummary,
   physicalSummary,
+  topPhysicalAreas,
   useIntelligenceScores,
   usePhysicalScores,
   displayName,
@@ -196,10 +197,7 @@ function IntelligenceProfile() {
   const phyScores = phyData?.physical ?? {}
   const topIntelligences = getTopIntelligences(intScores, 3)
 
-  const topPhysical = Object.entries(phyScores)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 3)
-    .map(([domain]) => displayName(domain, 'physical'))
+  const topPhysical = topPhysicalAreas(phyData?.bands)
 
   const handleActivate = useCallback(
     (position: FocusPosition) => {

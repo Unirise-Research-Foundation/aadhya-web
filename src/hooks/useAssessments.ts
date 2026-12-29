@@ -92,6 +92,8 @@ export const useMyResponses = (): UseQueryResult<UserResponse[], Error> => {
       student?.id
     ),
     queryFn: () => activitiesApi.fetchMyResponses(student?.id),
+    // New answers change it
+    staleTime: 0,
   })
 }
 

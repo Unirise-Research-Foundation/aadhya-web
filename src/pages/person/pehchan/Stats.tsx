@@ -33,6 +33,7 @@ import {
   clearStrengths,
   displayName,
   physicalSummary,
+  topPhysicalAreas,
 } from '@/hooks/useProfileScores'
 
 function LoadingContent() {
@@ -157,8 +158,8 @@ function Stats() {
     [intScores, intQuery.data]
   )
   const topPhysical = useMemo(
-    () => (physScores ? topN(physScores, 1) : []),
-    [physScores]
+    () => topPhysicalAreas(physQuery.data?.bands),
+    [physQuery.data]
   )
 
   const totalActivities = useMemo(() => {

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BandList } from '@/components/charts/BandList'
@@ -41,25 +41,42 @@ export default function LensAssessment() {
   const personId = student?.id ?? authService.getUser()?.id
   const { data, error } = useLensStatements(i18n.language)
 
-  const [answers, setAnswers] = useState<Record<string, ResponseCode>>({})
+  const { data: saved, error: savedError } = useQuery({
+    queryKey: ['lens-answers', authService.getUser()?.id, personId],
+    queryFn: () => lensApi.fetchMyAnswers(student?.id),
+    staleTime: 0,
+    gcTime: 0,
+  })
+
+  const [newAnswers, setNewAnswers] = useState<Record<string, ResponseCode>>({})
   const [saving, setSaving] = useState(0)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [finished, setFinished] = useState(false)
 
-  const answer = async (activityId: string, code: ResponseCode) => {
-    setSaveError(null)
-    setSaving(n => n + 1)
+  // One at a time, so that the last click is also the last one saved
+  const lastSave = useRef(Promise.resolve())
+  const save = async (activityId: string, code: ResponseCode) => {
     try {
       await lensApi.submitAnswer(activityId, code, student?.id)
-      setAnswers(prev => ({ ...prev, [activityId]: code }))
+      setNewAnswers(prev => ({ ...prev, [activityId]: code }))
     } catch (err) {
       setSaveError(`This answer was not saved: ${errorText(err)}`)
     } finally {
       setSaving(n => n - 1)
     }
   }
+  const answer = (activityId: string, code: ResponseCode) => {
+    setSaveError(null)
+    setSaving(n => n + 1)
+    lastSave.current = lastSave.current.then(() => save(activityId, code))
+  }
 
-  const answered = Object.keys(answers).length
+  // The newest saved answer comes first
+  const answerTo = (activityId: string) =>
+    newAnswers[activityId] ??
+    saved?.find(a => a.activityId === activityId)?.responseData.optionValue
+  const answered =
+    data?.statements.filter(item => answerTo(item.activityId)).length ?? 0
 
   return (
     <main className='max-w-4xl mx-auto p-6 space-y-6'>
@@ -72,6 +89,11 @@ export default function LensAssessment() {
       </header>
 
       {error && <p role='alert'>{errorText(error)}</p>}
+      {savedError && (
+        <p role='alert'>
+          Your saved answers could not be loaded: {errorText(savedError)}
+        </p>
+      )}
       {!data && !error && <p role='status'>Loading Lens statements...</p>}
 
       {data && !finished && (
@@ -110,7 +132,7 @@ export default function LensAssessment() {
               </legend>
               <div className='flex flex-wrap gap-2'>
                 {data.responseScale.map(option => {
-                  const isSelected = answers[item.activityId] === option.code
+                  const isSelected = answerTo(item.activityId) === option.code
                   return (
                     <button
                       key={option.code}

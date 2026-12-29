@@ -15,9 +15,22 @@ export interface IntelligenceProfileData {
 
 const BAND_ORDER = ['GREEN', 'YELLOW', 'LIGHT_RED', 'RED', 'UNDER_RESEARCH']
 
+const isClear = (b: LensBand) => b.band === 'GREEN' || b.band === 'YELLOW'
+
+const strongestFirst = (a: LensBand, b: LensBand) =>
+  BAND_ORDER.indexOf(a.band) - BAND_ORDER.indexOf(b.band) ||
+  (b.score ?? 0) - (a.score ?? 0)
+
 /** The server's top 3 can hold a weak area while few areas have a band. */
 export const clearStrengths = (bands: LensBand[]) =>
-  bands.filter(b => b.top3 && (b.band === 'GREEN' || b.band === 'YELLOW'))
+  bands.filter(b => b.top3 && isClear(b))
+
+/** Names of the clearly strong physical areas; none while they have no band. */
+export const topPhysicalAreas = (bands: LensBand[] = []) =>
+  bands
+    .filter(isClear)
+    .sort(strongestFirst)
+    .map(b => displayName(b.legacyKey, 'physical'))
 
 const isForbidden = (err: unknown) =>
   err instanceof ApiError && err.status === 403
@@ -27,7 +40,13 @@ async function fetchFromLens(
 ): Promise<IntelligenceProfileData> {
   const { scoringModel, results } = await educatorApi.fetchLensResults(personId)
   const ranked = (list: LensBand[]) =>
-    Object.fromEntries(list.map(b => [b.legacyKey, b.score ?? 0]))
+    Object.fromEntries(
+      list.map(b => [
+        b.legacyKey,
+        // Students and parents get no number: the band decides the order
+        b.score ?? BAND_ORDER.length - BAND_ORDER.indexOf(b.band),
+      ])
+    )
 
   // The old scoring has no real bands: show its numbers, or nothing
   if (scoringModel === 'LEGACY_SUM') {
@@ -38,11 +57,7 @@ async function fetchFromLens(
   }
   return {
     intelligences: null,
-    bands: [...results].sort(
-      (a, b) =>
-        BAND_ORDER.indexOf(a.band) - BAND_ORDER.indexOf(b.band) ||
-        (b.score ?? 0) - (a.score ?? 0)
-    ),
+    bands: [...results].sort(strongestFirst),
     ranking: ranked(clearStrengths(results)),
   }
 }
@@ -134,6 +149,8 @@ export function useIntelligenceScores() {
   const userId = authService.getUser()?.id
   return useQuery<IntelligenceProfileData, Error>({
     queryKey: ['profile', 'intelligence', userId, student?.id],
+    // New answers change it
+    staleTime: 0,
     queryFn: async () => {
       if (student) return fetchFromLens(student.id)
       try {
@@ -165,6 +182,7 @@ export function usePhysicalScores() {
   const personId = student?.id ?? authService.getUser()?.id
   return useQuery<PhysicalProfileData, Error>({
     queryKey: ['profile', 'physical', authService.getUser()?.id, student?.id],
+    staleTime: 0,
     queryFn: async () => {
       const { results } = await educatorApi.fetchPhysicalResults(personId!)
       const bands = results.map(({ attribute, ...result }) => ({

@@ -34,6 +34,7 @@ import {
   topN,
   bandSummary,
   physicalSummary,
+  topPhysicalAreas,
 } from '@/hooks/useProfileScores'
 
 function buildRadarDiagram(
@@ -151,8 +152,8 @@ function Dashboard() {
     [intScores]
   )
   const topPhysical = useMemo(
-    () => (physScores ? topN(physScores, 3) : []),
-    [physScores]
+    () => topPhysicalAreas(physQuery.data?.bands),
+    [physQuery.data]
   )
 
   const isLoading = intQuery.isLoading || physQuery.isLoading

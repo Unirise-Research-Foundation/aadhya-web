@@ -69,8 +69,12 @@ axiosInstance.interceptors.response.use(
     return response
   },
   error => {
-    // Handle 401 Unauthorized - logout and redirect
-    if (error.response?.status === 401) {
+    // Handle 401 Unauthorized - logout and redirect.
+    // On the login page it means a wrong password, and the page shows the message
+    if (
+      error.response?.status === 401 &&
+      !error.config?.url?.includes('/auth/login')
+    ) {
       // Clear auth data directly to avoid circular dependency
       localStorage.removeItem(TOKEN_KEY)
       localStorage.removeItem('auth_user')

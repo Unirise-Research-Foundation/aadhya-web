@@ -7,6 +7,12 @@ import type {
   ResponseCode,
 } from '@/types/lens-instrument'
 
+export interface SavedLensAnswer {
+  /** Null for session notes. */
+  activityId: string | null
+  responseData: { optionValue?: ResponseCode }
+}
+
 export const lensApi = {
   fetchInstrument: async (
     instrumentCode = 'EBA_OBS',
@@ -28,6 +34,15 @@ export const lensApi = {
         '/v1/lens/questions'
       )
     return response.data.data.activities
+  },
+
+  /** Your own answers for the new scoring, newest first: about yourself or the given student. */
+  fetchMyAnswers: async (personId?: string): Promise<SavedLensAnswer[]> => {
+    const response = await axiosInstance.get<ApiResponse<SavedLensAnswer[]>>(
+      '/v1/responses/my-responses',
+      { params: { personId, scoringModel: 'EVIDENCE_STEP' } }
+    )
+    return response.data.data
   },
 
   /** Saves one answer for the new scoring, also while the old scoring is still switched on. */
