@@ -7,6 +7,7 @@ export interface Assessment {
   introduction: string
   conclusion: string
   activities: Activity[]
+  code?: string | null
   createdAt?: string
   updatedAt?: string
 }
