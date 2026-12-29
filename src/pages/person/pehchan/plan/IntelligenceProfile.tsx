@@ -22,7 +22,7 @@ import type { FocusPosition } from '@/hooks/useKeyboardNavigation'
 import type { DotData } from '@/types/dot'
 import {
   bandSummary,
-  PHYSICAL_HIDDEN,
+  physicalSummary,
   useIntelligenceScores,
   usePhysicalScores,
   displayName,
@@ -41,10 +41,7 @@ const DOMAIN_SHORT: Record<string, string> = {
 }
 
 function esc(s: string) {
-  return s
-    .replace(/["\(\)]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
+  return s.replace(/["()]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
 function buildProfilePie(
@@ -255,15 +252,17 @@ function IntelligenceProfile() {
   ]
 
   const buildLargeText = (): string[] => {
-    if (intData?.bands) return [...bandSummary(intData.bands), PHYSICAL_HIDDEN]
+    const physical = physicalSummary(phyData?.bands)
+    if (intData?.bands) return [...bandSummary(intData.bands), physical]
     if (Object.keys(intScores).length === 0) return []
     const topIntNames = topIntelligences.map(
       t => DOMAIN_SHORT[t.domain]?.replace('.', '') || t.domain
     )
     const parts = [
+      physical,
       phyData?.physical
         ? `This chart maps your complete profile across both intelligence and physical domains. The blue branch shows your eight intelligences, and the green branch shows your physical abilities.`
-        : PHYSICAL_HIDDEN,
+        : `This chart shows your eight intelligences.`,
       `Your strongest intelligences are ${topIntNames[0]}, ${topIntNames[1]}, and ${topIntNames[2]}. These are the thinking styles that come most naturally to you.`,
     ]
     if (topPhysical.length >= 3) {

@@ -33,7 +33,7 @@ import {
   toDisplayScores,
   topN,
   bandSummary,
-  PHYSICAL_HIDDEN,
+  physicalSummary,
 } from '@/hooks/useProfileScores'
 
 function buildRadarDiagram(
@@ -226,8 +226,9 @@ function Dashboard() {
   const bands = intQuery.data?.bands
 
   const buildLargeText = (): string[] => {
-    if (bands) return [...bandSummary(bands), PHYSICAL_HIDDEN]
-    const parts: string[] = physScores ? [] : [PHYSICAL_HIDDEN]
+    const physical = physicalSummary(physQuery.data?.bands)
+    if (bands) return [...bandSummary(bands), physical]
+    const parts: string[] = [physical]
     if (topIntelligence.length >= 3) {
       parts.push(
         `Your top intelligence strengths are ${topIntelligence[0]}, ${topIntelligence[1]}, and ${topIntelligence[2]}. These areas represent where you learn most naturally and effectively. Leaning into these strengths can help you tackle new challenges with confidence.`

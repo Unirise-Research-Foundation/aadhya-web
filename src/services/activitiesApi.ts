@@ -39,7 +39,9 @@ export const activitiesApi = {
       limit: limit.toString(),
       page: page.toString(),
     })
-    const response = await axiosInstance.get(`/v1/activities?${params.toString()}`)
+    const response = await axiosInstance.get(
+      `/v1/activities?${params.toString()}`
+    )
     return response.data.data
   },
 
@@ -71,15 +73,6 @@ export const activitiesApi = {
    */
   fetchIntelligences: async (_personId?: string) => {
     const response = await axiosInstance.get('/v1/activities/intelligences')
-    return response.data.data
-  },
-
-  /**
-   * Fetch physical scores for the authenticated user
-   * @returns Promise with physical data
-   */
-  fetchPhysical: async () => {
-    const response = await axiosInstance.get('/v1/activities/physical')
     return response.data.data
   },
 

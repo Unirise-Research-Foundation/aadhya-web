@@ -1,8 +1,8 @@
 import { Dumbbell } from 'lucide-react'
 import DomainProfile from './DomainProfile'
-import { PHYSICAL_HIDDEN, usePhysicalScores } from '@/hooks/useProfileScores'
+import { displayName, usePhysicalScores } from '@/hooks/useProfileScores'
 import { ATTRIBUTES_BY_DOMAIN } from '@/constants/activity-constants'
-import type { DomainProfileConfig, ScoresQuery } from '@/types/domain-profile'
+import type { DomainProfileConfig } from '@/types/domain-profile'
 
 const config: DomainProfileConfig = {
   domain: 'physical',
@@ -15,18 +15,22 @@ const config: DomainProfileConfig = {
 
 function Physical() {
   const query = usePhysicalScores()
-  const scoresQuery: ScoresQuery = {
-    ...query,
-    data: query.data?.physical ?? undefined,
-  }
+  const bands = query.data?.bands
+  const names = bands?.map(b => displayName(b.legacyKey, 'physical'))
 
   return (
     <DomainProfile
-      config={config}
-      scoresQuery={scoresQuery}
-      hiddenMessage={
-        query.data?.physical === null ? PHYSICAL_HIDDEN : undefined
-      }
+      // Only the attributes the server sends bands for get a page
+      config={{
+        ...config,
+        attributes: names
+          ? config.attributes.filter(a =>
+              names.includes(displayName(a.value, 'physical'))
+            )
+          : config.attributes,
+      }}
+      scoresQuery={{ ...query, data: undefined }}
+      bands={bands}
     />
   )
 }

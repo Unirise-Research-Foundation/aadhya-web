@@ -20,7 +20,7 @@ const student = (id: string, name: string, hasAccess: boolean) => ({
   hasAccess,
 })
 
-const open = (role: string, answering = true) => {
+const open = (role: string, answering: boolean | 'new-scoring' = true) => {
   vi.mocked(authService.getUser).mockReturnValue({
     id: 'u1',
     name: 'Ravi',
@@ -38,6 +38,7 @@ const open = (role: string, answering = true) => {
 describe('StudentGate', () => {
   beforeEach(() => {
     sessionStorage.clear()
+    vi.clearAllMocks()
     vi.mocked(educatorApi.fetchMyChildren).mockResolvedValue([
       student('s1', 'Asha', true),
       student('s2', 'Old link', false),
@@ -67,6 +68,13 @@ describe('StudentGate', () => {
     }
   )
 
+  it('does not say that an answer replaces another on the Lens page', async () => {
+    open('TEACHER', 'new-scoring')
+    fireEvent.click(await screen.findByRole('button', { name: /Asha/ }))
+    expect(screen.getByText(/Answering about/)).toBeVisible()
+    expect(educatorApi.fetchLensResults).not.toHaveBeenCalled()
+  })
+
   it.each(['STUDENT', 'URF_ADMIN'])('lets a %s straight in', role => {
     open(role)
     expect(screen.getByText('page for yourself')).toBeVisible()
@@ -76,6 +84,7 @@ describe('StudentGate', () => {
     const answer = open('EMPLOYER')
     expect(screen.queryByText(/page for/)).toBeNull()
     answer.unmount()
+    open('EMPLOYER', 'new-scoring').unmount()
     open('EMPLOYER', false)
     expect(screen.queryByText(/page for/)).toBeNull()
     expect(screen.getByText('Not open to employers')).toBeVisible()

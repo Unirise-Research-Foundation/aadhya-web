@@ -13,14 +13,11 @@ export interface IntelligenceProfileData {
   ranking: Record<string, number>
 }
 
-export const PHYSICAL_HIDDEN =
-  'Physical scores are not shown to you. They have no bands yet, and only a URF administrator can see the numbers.'
-
-const BAND_ORDER = ['GREEN', 'AMBER', 'RED', 'UNDER_RESEARCH']
+const BAND_ORDER = ['GREEN', 'YELLOW', 'LIGHT_RED', 'RED', 'UNDER_RESEARCH']
 
 /** The server's top 3 can hold a weak area while few areas have a band. */
 export const clearStrengths = (bands: LensBand[]) =>
-  bands.filter(b => b.top3 && b.band !== 'RED')
+  bands.filter(b => b.top3 && (b.band === 'GREEN' || b.band === 'YELLOW'))
 
 const isForbidden = (err: unknown) =>
   err instanceof ApiError && err.status === 403
@@ -66,14 +63,14 @@ const INTELLIGENCE_DISPLAY: Record<string, string> = {
   INTRAPERSONAL: 'Intrapersonal',
   NATURALISTIC: 'Naturalistic',
   // lowercase kebab-case (stored records)
-  'linguistic': 'Linguistic',
+  linguistic: 'Linguistic',
   'logical-mathematical': 'Logical',
-  'musical': 'Musical',
-  'spatial': 'Spatial',
+  musical: 'Musical',
+  spatial: 'Spatial',
   'bodily-kinesthetic': 'Bodily-Kinesthetic',
-  'interpersonal': 'Interpersonal',
-  'intrapersonal': 'Intrapersonal',
-  'naturalistic': 'Naturalistic',
+  interpersonal: 'Interpersonal',
+  intrapersonal: 'Intrapersonal',
+  naturalistic: 'Naturalistic',
 }
 
 const PHYSICAL_DISPLAY: Record<string, string> = {
@@ -92,12 +89,11 @@ export function displayName(
   key: string,
   domain: 'intelligence' | 'physical'
 ): string {
-  const map = domain === 'intelligence' ? INTELLIGENCE_DISPLAY : PHYSICAL_DISPLAY
+  const map =
+    domain === 'intelligence' ? INTELLIGENCE_DISPLAY : PHYSICAL_DISPLAY
   if (map[key]) return map[key]
   // Fallback: title-case the key
-  return key
-    .replace(/[-_]/g, ' ')
-    .replace(/\b\w/g, c => c.toUpperCase())
+  return key.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 }
 
 /** Convert a raw { apiKey: score } map to { DisplayName: score } */
@@ -152,19 +148,37 @@ export function useIntelligenceScores() {
   })
 }
 
-/** `physical` is null when the server does not show these scores to the user. */
+export interface PhysicalProfileData {
+  bands: LensBand[]
+  /** Scores to draw; null when the server left out any number. */
+  physical: Record<string, number> | null
+}
+
+/** One sentence with every physical band, for pages that are mainly about something else. */
+export const physicalSummary = (bands: LensBand[] = []) =>
+  `Physical: ${bands
+    .map(b => `${displayName(b.legacyKey, 'physical')} (${b.bandLabel})`)
+    .join(', ')}.`
+
 export function usePhysicalScores() {
   const student = useChosenStudent()
-  return useQuery<{ physical: Record<string, number> | null }, Error>({
+  const personId = student?.id ?? authService.getUser()?.id
+  return useQuery<PhysicalProfileData, Error>({
     queryKey: ['profile', 'physical', authService.getUser()?.id, student?.id],
     queryFn: async () => {
-      if (student) return { physical: null }
-      try {
-        return await activitiesApi.fetchPhysical()
-      } catch (err) {
-        if (isForbidden(err)) return { physical: null }
-        throw err
+      const { results } = await educatorApi.fetchPhysicalResults(personId!)
+      const bands = results.map(({ attribute, ...result }) => ({
+        ...result,
+        legacyKey: attribute,
+        top3: result.band === 'GREEN',
+      }))
+      return {
+        bands,
+        physical: bands.every(b => typeof b.score === 'number')
+          ? Object.fromEntries(bands.map(b => [b.legacyKey, b.score!]))
+          : null,
       }
     },
+    enabled: !!personId,
   })
 }

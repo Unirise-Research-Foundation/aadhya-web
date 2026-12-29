@@ -71,6 +71,21 @@ const results = (score?: number) => [
   band('SPATIAL', 'RED', 'Not yet dominant', score && 23),
 ]
 
+const physicalResults = (vision?: number) => ({
+  scoringModel: 'EVIDENCE_STEP' as const,
+  results: [
+    ['vision', 'YELLOW', 'Emerging', vision],
+    ['hearing', 'GREEN', 'Strong', vision && 88],
+    ['movement', 'UNDER_RESEARCH', 'Under Research', vision && null],
+  ].map(([attribute, name, bandLabel, score]) => ({
+    attribute: attribute as string,
+    band: name as string,
+    bandLabel: bandLabel as string,
+    guidance: `${bandLabel} physical note`,
+    score: score as number | null | undefined,
+  })),
+})
+
 const showsScores = [
   ['dashboard', Dashboard],
   ['stats', Stats],
@@ -103,15 +118,14 @@ beforeEach(() => {
   vi.mocked(activitiesApi.fetchIntelligences).mockResolvedValue({
     intelligences: { musical: 71, linguistic: 62, spatial: 53 },
   })
-  vi.mocked(activitiesApi.fetchPhysical).mockResolvedValue({
-    physical: { vision: 64 },
-  })
+  vi.mocked(educatorApi.fetchPhysicalResults).mockResolvedValue(
+    physicalResults()
+  )
 })
 
 const newScoring = (score?: number) => {
   const refused = new ApiError('Scores are not shown here', { status: 403 })
   vi.mocked(activitiesApi.fetchIntelligences).mockRejectedValue(refused)
-  vi.mocked(activitiesApi.fetchPhysical).mockRejectedValue(refused)
   vi.mocked(educatorApi.fetchLensResults).mockResolvedValue({
     scoringModel: 'EVIDENCE_STEP',
     results: results(score),
@@ -163,11 +177,63 @@ describe('new scoring', () => {
     }
   )
 
-  it('explains that physical scores are hidden', async () => {
+  it('shows a student the three physical bands and no number', async () => {
     newScoring()
     open(Physical)
     expect(
-      (await screen.findAllByText(/^Physical scores are not shown/))[0]
+      (await screen.findAllByText('Emerging physical note'))[0]
+    ).toBeInTheDocument()
+    expect(educatorApi.fetchPhysicalResults).toHaveBeenCalledWith('s1')
+    expect(screen.queryByText(/·/)).toBeNull()
+    expect(screen.getAllByText('Hearing')[0]).toBeInTheDocument()
+    // No band, so no page either
+    expect(screen.queryByText('Speech')).toBeNull()
+  })
+
+  it('shows a teacher the physical number and band', async () => {
+    newScoring(77.3)
+    vi.mocked(educatorApi.fetchPhysicalResults).mockResolvedValue(
+      physicalResults(64)
+    )
+    open(Physical, true)
+    expect((await screen.findAllByText(/64 · Emerging/))[0]).toBeInTheDocument()
+  })
+
+  it.each([
+    ['dashboard', Dashboard],
+    ['stats', Stats],
+    ['full profile', IntelligenceProfile],
+  ])('%s: names the physical bands', async (_n, Page) => {
+    newScoring()
+    open(Page)
+    expect(
+      (
+        await screen.findAllByText(
+          'Physical: Vision (Emerging), Hearing (Strong), Movement (Under Research).'
+        )
+      )[0]
+    ).toBeInTheDocument()
+  })
+
+  it('orders bands from strong to weak and never calls Limited a strength', async () => {
+    newScoring()
+    vi.mocked(educatorApi.fetchLensResults).mockResolvedValue({
+      scoringModel: 'EVIDENCE_STEP',
+      results: [
+        band('SPATIAL', 'LIGHT_RED', 'Limited'),
+        band('MUSICAL', 'YELLOW', 'Emerging'),
+        band('LINGUISTIC', 'GREEN', 'Strong'),
+      ],
+    })
+    open(AllStrengths)
+    const notes = await screen.findAllByText(/^(Limited|Emerging|Strong) note$/)
+    expect(notes.map(n => n.textContent)).toEqual([
+      'Strong note',
+      'Emerging note',
+      'Limited note',
+    ])
+    expect(
+      screen.getByText('Your clearest strengths so far: Linguistic, Musical.')
     ).toBeInTheDocument()
   })
 

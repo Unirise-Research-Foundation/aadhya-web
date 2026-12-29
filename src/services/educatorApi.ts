@@ -26,6 +26,12 @@ export interface LensResults {
   results: LensBand[]
 }
 
+/** Physical bands; the server sends `score` only to people who may see it. */
+export interface PhysicalResults {
+  scoringModel: 'LEGACY_SUM' | 'EVIDENCE_STEP'
+  results: (Omit<LensBand, 'legacyKey' | 'top3'> & { attribute: string })[]
+}
+
 /** Lens report; the server leaves out numbers and bands the viewer may not see. */
 export interface LensReport {
   totalActiveStatements: number
@@ -58,6 +64,11 @@ export const educatorApi = {
 
   fetchLensResults: async (personId: string): Promise<LensResults> => {
     const response = await axiosInstance.get(`/v1/lens/${personId}/results`)
+    return response.data.data ?? response.data
+  },
+
+  fetchPhysicalResults: async (personId: string): Promise<PhysicalResults> => {
+    const response = await axiosInstance.get(`/v1/lens/${personId}/physical`)
     return response.data.data ?? response.data
   },
 

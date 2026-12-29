@@ -24,7 +24,8 @@ function StudentGate({
   answering = false,
 }: {
   children: ReactNode
-  answering?: boolean
+  /** 'new-scoring': the page always stores answers for the new scoring. */
+  answering?: boolean | 'new-scoring'
 }) {
   const user = authService.getUser()
   const forStudents = answersForStudents(user?.role)
@@ -42,7 +43,7 @@ function StudentGate({
   const results = useQuery({
     queryKey: ['lens-results', student?.id],
     queryFn: () => educatorApi.fetchLensResults(student!.id),
-    enabled: answering && !!student,
+    enabled: answering === true && !!student,
   })
 
   if (user?.role === EMPLOYER) {
@@ -95,7 +96,8 @@ function StudentGate({
   }
 
   // The old scoring keeps one answer per question, whoever gave it
-  const replaces = answering && results.data?.scoringModel === 'LEGACY_SUM'
+  const replaces =
+    answering === true && results.data?.scoringModel === 'LEGACY_SUM'
   return (
     <StudentContext.Provider value={student}>
       <div

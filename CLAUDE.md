@@ -81,16 +81,16 @@ nginx.conf                     # Production Nginx config (SPA fallback, caching,
 
 ## Routes
 
-| Path                                   | Description                                                      | Auth      |
-| -------------------------------------- | ---------------------------------------------------------------- | --------- |
-| `/login`                               | Login page                                                       | Public    |
-| `/` `/home`                            | Main landing page                                                | Protected |
-| `/assessment/:id/start`                | Assessment overview                                              | Protected |
-| `/assessment/:id/activity/:activityId` | Activity/assessment page                                         | Protected |
-| `/assessment/:id/thank-you`            | Completion page                                                  | Protected |
-| `/pehachan`                            | Pehchan module                                                   | Protected |
-| `/lens`                                | Project A Lens assessment (server-authoritative `ZERO_FLOOR_V1`) | Protected |
-| `/sajag`                               | Sajag module                                                     | Protected |
+| Path                                   | Description                                                    | Auth      |
+| -------------------------------------- | -------------------------------------------------------------- | --------- |
+| `/login`                               | Login page                                                     | Public    |
+| `/` `/home`                            | Main landing page                                              | Protected |
+| `/assessment/:id/start`                | Assessment overview                                            | Protected |
+| `/assessment/:id/activity/:activityId` | Activity/assessment page                                       | Protected |
+| `/assessment/:id/thank-you`            | Completion page                                                | Protected |
+| `/pehachan`                            | Pehchan module                                                 | Protected |
+| `/lens`                                | Lens page; saves answers for the new scoring (`EVIDENCE_STEP`) | Protected |
+| `/sajag`                               | Sajag module                                                   | Protected |
 
 ## Environment Variables
 

@@ -1,36 +1,60 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { screen, waitFor } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LensAssessment from '../person/LensAssessment'
+import { StudentContext } from '@/contexts/StudentContext'
 import { ApiError } from '@/lib/axios'
+import { authService } from '@/services/authService'
+import { educatorApi } from '@/services/educatorApi'
 import { lensApi } from '@/services/lensApi'
 import { render } from '@/test/utils'
 
-vi.mock('@/services/authService', () => ({
-  authService: {
-    getUser: vi.fn(() => ({
-      id: '550e8400-e29b-41d4-a716-446655440000',
-      name: 'Educator',
-      yob: 1990,
-      username: 'educator1',
-      role: 'educator',
-    })),
-  },
-}))
+vi.mock('@/services/authService')
+vi.mock('@/services/educatorApi')
+vi.mock('@/services/lensApi')
 
-vi.mock('@/services/lensApi', () => ({
-  lensApi: {
-    fetchInstrument: vi.fn(),
-    startAssessment: vi.fn(),
-    submitAnswer: vi.fn(),
-    completeAssessment: vi.fn(),
-    fetchAssessment: vi.fn(),
-  },
-}))
+const student = {
+  id: 's1',
+  name: 'Asha',
+  username: 'asha',
+  yob: 2012,
+  role: 'STUDENT',
+  createdAt: '',
+}
+const item = (n: number, text: string) => ({
+  itemKey: `EBA_N_${n}`,
+  domainCode: 'N' as const,
+  ebaAnchor: null,
+  displayOrder: n,
+  text,
+})
+const results = (score?: number) => ({
+  scoringModel: 'EVIDENCE_STEP' as const,
+  results: [
+    {
+      legacyKey: 'NATURALISTIC',
+      band: 'GREEN',
+      bandLabel: 'Strong',
+      guidance: 'Strong note',
+      top3: true,
+      score,
+    },
+  ],
+})
+const open = (about: typeof student | null) =>
+  render(
+    <StudentContext.Provider value={about}>
+      <LensAssessment />
+    </StudentContext.Provider>
+  )
+const agree = async () =>
+  (await screen.findAllByRole('button', { name: 'Completely agree' }))[1]
 
-describe('LensAssessment Page Vertical Slice', () => {
+describe('Lens page', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(authService.getUser).mockReturnValue(student)
+    vi.mocked(lensApi.submitAnswer).mockResolvedValue(undefined)
     vi.mocked(lensApi.fetchInstrument).mockResolvedValue({
       instrument: {
         code: 'EBA_OBS',
@@ -51,157 +75,74 @@ describe('LensAssessment Page Vertical Slice', () => {
         { code: 5, points: 0, label: 'Completely disagree' },
       ],
       bands: [],
-      items: [
-        {
-          itemKey: 'EBA_N_1',
-          domainCode: 'N',
-          ebaAnchor: 'BIODIVERSITY',
-          displayOrder: 8,
-          text: 'Notices plants and creatures',
-        },
-      ],
+      items: [item(1, 'Notices plants'), item(2, 'Sorts seeds')],
     })
+    // Not in the order of the statements
+    vi.mocked(lensApi.fetchQuestions).mockResolvedValue([
+      { id: 'act-2', itemKey: 'EBA_N_2' },
+      { id: 'act-1', itemKey: 'EBA_N_1' },
+    ])
   })
 
-  it('rejects 00000 serial Student ID before sending API request', async () => {
+  it("saves a teacher's answer about the student and shows number and band", async () => {
     const user = userEvent.setup()
-    render(<LensAssessment />)
+    vi.mocked(educatorApi.fetchLensResults).mockResolvedValue(results(77.3))
+    open(student)
 
-    await user.type(
-      screen.getByLabelText(/project o student id/i),
-      'GA-05-DEM-00000-0'
-    )
-    await user.click(
-      screen.getByRole('button', { name: /start lens assessment/i })
-    )
+    await user.click(await agree())
+    expect(lensApi.submitAnswer).toHaveBeenCalledWith('act-2', 1, 's1')
+    expect(await screen.findByText('1 of 2 answered')).toBeInTheDocument()
+    expect(await agree()).toHaveAttribute('aria-pressed', 'true')
 
-    expect(screen.getByRole('alert')).toHaveTextContent(/00000/i)
-    expect(lensApi.startAssessment).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByText(/77 · Strong/)).toBeInTheDocument()
   })
 
-  it('runs start -> answer -> incomplete 422 -> complete server scoring flow', async () => {
+  it('shows a student their band without a number', async () => {
     const user = userEvent.setup()
-    vi.mocked(lensApi.startAssessment).mockResolvedValueOnce({
-      id: '660e8400-e29b-41d4-a716-446655440001',
-      instrumentCode: 'EBA_OBS',
-      instrumentVersion: '1.0.0',
-      subjectPersonId: '550e8400-e29b-41d4-a716-446655440000',
-      respondentRole: 'TEACHER',
-      observerCode: 'T-A',
-      language: 'en',
-      status: 'in_progress',
-      answers: {},
-    })
-    vi.mocked(lensApi.submitAnswer).mockResolvedValueOnce({
-      assessmentId: '660e8400-e29b-41d4-a716-446655440001',
-      itemKey: 'EBA_N_1',
-      responseCode: 1,
-      answeredCount: 1,
-      totalItems: 1,
-    })
-    vi.mocked(lensApi.completeAssessment)
-      .mockRejectedValueOnce(
-        new ApiError('Assessment is incomplete', {
-          status: 422,
-          code: 'INCOMPLETE',
-          data: { code: 'INCOMPLETE', missingDisplayOrders: [8] },
-        })
-      )
-      .mockResolvedValueOnce({
-        assessmentId: '660e8400-e29b-41d4-a716-446655440001',
-        status: 'completed',
-        completedAt: '2026-12-08T10:00:00Z',
-        scoring: {
-          instrument: 'EBA_OBS@1.0.0',
-          scoringRuleVersion: 'ZERO_FLOOR_V1',
-          maxPointsPerDomain: 40,
-          domains: [
-            {
-              code: 'N',
-              points: 36,
-              maxPoints: 40,
-              pct: 90,
-              avgCode: 1.5,
-              band: 'GREEN',
-              rank: 1,
-              inTop3: true,
-              answeredCount: 8,
-              totalItems: 8,
-            },
-          ],
-          top3: ['N'],
-          top3Tie: false,
-          skippedCount: 0,
-          missingDisplayOrders: [],
-        },
-      })
+    vi.mocked(educatorApi.fetchLensResults).mockResolvedValue(results())
+    open(null)
 
-    render(<LensAssessment />)
-
-    await user.type(
-      screen.getByLabelText(/project o student id/i),
-      'GA-05-DEM-00107-1'
-    )
-    await user.click(
-      screen.getByRole('button', { name: /start lens assessment/i })
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText(/8\. notices plants/i)).toBeInTheDocument()
-    })
-
-    await user.click(
-      screen.getByRole('button', { name: /complete assessment/i })
-    )
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        /missing statements: 8/i
-      )
-    })
-
-    await user.click(screen.getByRole('button', { name: /completely agree/i }))
-    await user.click(
-      screen.getByRole('button', { name: /complete assessment/i })
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText(/top 3 intelligences: n/i)).toBeInTheDocument()
-      expect(screen.getByText(/36\/40 \(90%\) GREEN/i)).toBeInTheDocument()
-    })
+    await user.click(await agree())
+    expect(lensApi.submitAnswer).toHaveBeenCalledWith('act-2', 1, undefined)
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByText('Strong note')).toBeInTheDocument()
+    expect(educatorApi.fetchLensResults).toHaveBeenCalledWith('s1')
+    expect(screen.queryByText(/·|undefined/)).toBeNull()
   })
 
-  it('shows bands without numbers when the server withholds them', async () => {
+  it('says the answers wait for the switch while the old scoring is on', async () => {
     const user = userEvent.setup()
-    vi.mocked(lensApi.startAssessment).mockResolvedValueOnce({
-      id: '660e8400-e29b-41d4-a716-446655440001',
-      instrumentCode: 'EBA_OBS',
-      instrumentVersion: '1.0.0',
-      subjectPersonId: '550e8400-e29b-41d4-a716-446655440000',
-      respondentRole: 'PARENT',
-      observerCode: 'P-1',
-      language: 'en',
-      status: 'in_progress',
-      answers: {},
+    vi.mocked(educatorApi.fetchLensResults).mockResolvedValue({
+      ...results(55),
+      scoringModel: 'LEGACY_SUM',
     })
-    vi.mocked(lensApi.completeAssessment).mockResolvedValueOnce({
-      assessmentId: '660e8400-e29b-41d4-a716-446655440001',
-      status: 'completed',
-      completedAt: '2026-12-22T10:00:00Z',
-      scoring: {
-        instrument: 'EBA_OBS@1.0.0',
-        domains: [{ code: 'N', band: 'GREEN' }],
-      },
-    })
+    open(student)
+    await user.click(await agree())
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(
+      await screen.findByText(/Results appear once URF switches it on/)
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/55/)).toBeNull()
+  })
 
-    render(<LensAssessment />)
-    await user.click(
-      screen.getByRole('button', { name: /start lens assessment/i })
+  it('does not mark an answer that was not saved', async () => {
+    const user = userEvent.setup()
+    vi.mocked(lensApi.submitAnswer).mockRejectedValue(
+      new ApiError('No access to this student', { status: 403 })
     )
-    await user.click(
-      await screen.findByRole('button', { name: /complete assessment/i })
+    open(student)
+    await user.click(await agree())
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This answer was not saved: No access to this student'
     )
+    expect(await agree()).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled()
+  })
 
-    expect(await screen.findByText('GREEN')).toBeInTheDocument()
-    expect(screen.queryByText(/undefined|%|#|top 3/i)).not.toBeInTheDocument()
+  it('refuses to open when a statement has no stored question', async () => {
+    vi.mocked(lensApi.fetchQuestions).mockResolvedValue([])
+    open(student)
+    expect(await screen.findByRole('alert')).toHaveTextContent(/do not match/)
   })
 })

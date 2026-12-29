@@ -109,14 +109,11 @@ export default function DomainProfile({
   config,
   scoresQuery,
   bands,
-  hiddenMessage,
 }: {
   config: DomainProfileConfig
   scoresQuery: ScoresQuery
   /** Shown in place of numbers. */
   bands?: LensBand[]
-  /** Shown when the user may see neither numbers nor bands. */
-  hiddenMessage?: string
 }) {
   const student = useChosenStudent()
   const navigate = useNavigate()
@@ -298,19 +295,17 @@ export default function DomainProfile({
       }
     }
 
-    if (bands || hiddenMessage) {
-      const shown = attributeBand ? [attributeBand] : (bands ?? [])
+    if (bands) {
+      const shown = attributeBand ? [attributeBand] : bands
       return {
         id: 'domain-bands',
         icon: validAttribute?.icon ?? config.icon,
         label: config.title,
         title: validAttribute?.label ?? `Your ${config.title} Profile`,
-        largeText: hiddenMessage
-          ? [hiddenMessage]
-          : attributeBand
-            ? [`${attributeBand.bandLabel}: ${attributeBand.guidance}`]
-            : bandSummary(shown),
-        media: hiddenMessage ? undefined : <BandList bands={shown} />,
+        largeText: attributeBand
+          ? [`${attributeBand.bandLabel}: ${attributeBand.guidance}`]
+          : bandSummary(shown),
+        media: <BandList bands={shown} />,
         mediaDefaultSizes: [40, 60],
         onClick: handleCycle,
         buttonText: nextLabel,
@@ -431,7 +426,6 @@ export default function DomainProfile({
     theme,
     student,
     bands,
-    hiddenMessage,
     attributeBand,
   ])
 

@@ -32,7 +32,7 @@ import {
   bandSummary,
   clearStrengths,
   displayName,
-  PHYSICAL_HIDDEN,
+  physicalSummary,
 } from '@/hooks/useProfileScores'
 
 function LoadingContent() {
@@ -233,8 +233,9 @@ function Stats() {
   const bands = intQuery.data?.bands
 
   const buildLargeText = (): string[] => {
-    if (bands) return [...bandSummary(bands), PHYSICAL_HIDDEN]
-    const parts: string[] = physScores ? [] : [PHYSICAL_HIDDEN]
+    const physical = physicalSummary(physQuery.data?.bands)
+    if (bands) return [...bandSummary(bands), physical]
+    const parts: string[] = [physical]
     parts.push(
       `You have completed assessments across ${totalActivities} domains.`
     )
@@ -257,8 +258,7 @@ function Stats() {
     icon: BarChart3,
     label: 'Statistics',
     title: 'Your Statistics',
-    subtitle:
-      'A detailed breakdown of your performance across all assessments',
+    subtitle: 'A detailed breakdown of your performance across all assessments',
     largeText: isLoading || hasError ? [] : buildLargeText(),
     media: isLoading ? (
       <LoadingContent />
@@ -304,9 +304,7 @@ function Stats() {
       tinyText: isLoading ? '…' : topPhysical[0] || '—',
       smallText: topPhysical[0]
         ? `${topPhysical[0]} is your strongest physical area.`
-        : physQuery.data?.physical === null
-          ? PHYSICAL_HIDDEN
-          : 'Complete assessments to see your top physical area.',
+        : physicalSummary(physQuery.data?.bands),
       isFocused: isFocused('content', 2, 'panel'),
     },
   ]
@@ -336,7 +334,10 @@ function Stats() {
       <FluidContentPanel
         layoutId='pehchan-stats'
         content={
-          <main aria-label='Statistics' className='h-full w-full overflow-hidden'>
+          <main
+            aria-label='Statistics'
+            className='h-full w-full overflow-hidden'
+          >
             <Dot data={statsContent} />
           </main>
         }

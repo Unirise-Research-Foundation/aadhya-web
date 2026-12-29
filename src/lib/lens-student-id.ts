@@ -1,6 +1,6 @@
 /**
  * Thin client-side Project O Student ID format/Luhn validation and UI-to-instrument locale mapping.
- * Server aadhya-server holds authoritative consent gating and ZERO_FLOOR_V1 scoring.
+ * The server holds authoritative consent gating and scoring.
  */
 
 export const STUDENT_ID_REGEX = /^([A-Z]{2})-(\d{2})-([A-Z]{3})-(\d{5})-(\d)$/

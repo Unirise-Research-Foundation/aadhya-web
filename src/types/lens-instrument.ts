@@ -92,81 +92,8 @@ export interface LensInstrumentPayload {
   items: InstrumentItem[]
 }
 
-/** Parents and students get only code and band. */
-export interface DomainScoreResult {
-  code: DomainCode
-  points?: number
-  maxPoints?: number
-  pct?: number
-  avgCode?: number | null
-  band: BandCode | null
-  rank?: number
-  inTop3?: boolean
-  answeredCount?: number
-  totalItems?: number
-}
-
-export interface LensScoringResult {
-  instrument: string
-  scoringRuleVersion?: string
-  maxPointsPerDomain?: number
-  domains: DomainScoreResult[]
-  top3?: DomainCode[]
-  top3Tie?: boolean
-  skippedCount?: number
-  missingDisplayOrders?: number[]
-}
-
-export interface LensAssessmentRecord {
+/** A stored Lens question (an activity); only the fields the Lens page needs. */
+export interface LensQuestion {
   id: string
-  instrumentCode: string
-  instrumentVersion: string
-  subjectPersonId: string
-  subjectStudentId?: string | null
-  respondentRole: RespondentRole
-  observerCode: string
-  language: LensInstrumentLanguage
-  schoolName?: string | null
-  nepStage?: NepStage | null
-  status: 'in_progress' | 'completed'
-  answers: Record<string, number>
-  result?: LensScoringResult | null
-  completedAt?: string | null
-}
-
-export interface StartLensAssessmentRequest {
-  instrumentCode: string
-  subjectPersonId: string
-  subjectStudentId?: string
-  respondentRole: RespondentRole
-  observerCode: string
-  language?: LensInstrumentLanguage
-  schoolName?: string
-  nepStage?: NepStage
-}
-
-export interface SubmitLensAnswerRequest {
-  assessmentId: string
   itemKey: string
-  activityId?: string
-  responseCode: ResponseCode
-}
-
-export interface SubmitLensAnswerResponse {
-  assessmentId: string
-  itemKey: string
-  responseCode: ResponseCode
-  answeredCount: number
-  totalItems: number
-}
-
-export interface CompleteLensAssessmentRequest {
-  assessmentId: string
-}
-
-export interface CompleteLensAssessmentResponse {
-  assessmentId: string
-  status: 'completed'
-  completedAt: string
-  scoring: LensScoringResult
 }

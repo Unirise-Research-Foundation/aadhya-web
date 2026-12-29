@@ -1,49 +1,24 @@
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { lensApi } from '@/services/lensApi'
-import type {
-  CompleteLensAssessmentRequest,
-  StartLensAssessmentRequest,
-  SubmitLensAnswerRequest,
-} from '@/types/lens-instrument'
 
-export const LENS_QUERY_KEYS = {
-  instrument: (code: string, lang: string) =>
-    ['lens', 'instrument', code, lang] as const,
-  assessment: (id: string) => ['lens', 'assessment', id] as const,
-}
-
-export function useLensInstrument(instrumentCode = 'EBA_OBS', uiLang = 'en') {
+/** The 64 statements in the user's language, each with the activity its answer is saved against. */
+export function useLensStatements(uiLang = 'en') {
   return useQuery({
-    queryKey: LENS_QUERY_KEYS.instrument(instrumentCode, uiLang),
-    queryFn: () => lensApi.fetchInstrument(instrumentCode, uiLang),
-  })
-}
-
-export function useLensAssessmentRecord(assessmentId: string | null) {
-  return useQuery({
-    queryKey: LENS_QUERY_KEYS.assessment(assessmentId || ''),
-    queryFn: () => lensApi.fetchAssessment(assessmentId!),
-    enabled: !!assessmentId,
-  })
-}
-
-export function useStartLensAssessment() {
-  return useMutation({
-    mutationFn: (payload: StartLensAssessmentRequest) =>
-      lensApi.startAssessment(payload),
-  })
-}
-
-export function useSubmitLensAnswer() {
-  return useMutation({
-    mutationFn: (payload: SubmitLensAnswerRequest) =>
-      lensApi.submitAnswer(payload),
-  })
-}
-
-export function useCompleteLensAssessment() {
-  return useMutation({
-    mutationFn: (payload: CompleteLensAssessmentRequest) =>
-      lensApi.completeAssessment(payload),
+    queryKey: ['lens', 'statements', uiLang],
+    queryFn: async () => {
+      const [instrument, questions] = await Promise.all([
+        lensApi.fetchInstrument('EBA_OBS', uiLang),
+        lensApi.fetchQuestions(),
+      ])
+      const activityIds = new Map(questions.map(q => [q.itemKey, q.id]))
+      const statements = instrument.items.map(item => {
+        const activityId = activityIds.get(item.itemKey)
+        if (!activityId) {
+          throw new Error('The Lens questions on the server do not match.')
+        }
+        return { ...item, activityId }
+      })
+      return { statements, responseScale: instrument.responseScale }
+    },
   })
 }

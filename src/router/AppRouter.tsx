@@ -312,7 +312,9 @@ function AppRouter() {
         path='/lens'
         element={
           <ProtectedRoute>
-            <LensAssessment />
+            <StudentGate answering='new-scoring'>
+              <LensAssessment />
+            </StudentGate>
           </ProtectedRoute>
         }
       />

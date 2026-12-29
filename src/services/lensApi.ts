@@ -2,13 +2,9 @@ import { axiosInstance } from '@/lib/axios'
 import { mapUiLocaleToLensLanguage } from '@/lib/lens-student-id'
 import type { ApiResponse } from '@/types'
 import type {
-  CompleteLensAssessmentRequest,
-  CompleteLensAssessmentResponse,
-  LensAssessmentRecord,
   LensInstrumentPayload,
-  StartLensAssessmentRequest,
-  SubmitLensAnswerRequest,
-  SubmitLensAnswerResponse,
+  LensQuestion,
+  ResponseCode,
 } from '@/types/lens-instrument'
 
 export const lensApi = {
@@ -25,39 +21,26 @@ export const lensApi = {
     return response.data.data
   },
 
-  startAssessment: async (
-    payload: StartLensAssessmentRequest
-  ): Promise<LensAssessmentRecord> => {
-    const response = await axiosInstance.post<
-      ApiResponse<LensAssessmentRecord>
-    >('/v1/lens/assessments/start', payload)
-    return response.data.data
+  /** The stored questions that answers are saved against. */
+  fetchQuestions: async (): Promise<LensQuestion[]> => {
+    const response =
+      await axiosInstance.get<ApiResponse<{ activities: LensQuestion[] }>>(
+        '/v1/lens/questions'
+      )
+    return response.data.data.activities
   },
 
+  /** Saves one answer for the new scoring, also while the old scoring is still switched on. */
   submitAnswer: async (
-    payload: SubmitLensAnswerRequest
-  ): Promise<SubmitLensAnswerResponse> => {
-    const response = await axiosInstance.post<
-      ApiResponse<SubmitLensAnswerResponse>
-    >('/v1/lens/assessments/answer', payload)
-    return response.data.data
-  },
-
-  completeAssessment: async (
-    payload: CompleteLensAssessmentRequest
-  ): Promise<CompleteLensAssessmentResponse> => {
-    const response = await axiosInstance.post<
-      ApiResponse<CompleteLensAssessmentResponse>
-    >('/v1/lens/assessments/complete', payload)
-    return response.data.data
-  },
-
-  fetchAssessment: async (
-    assessmentId: string
-  ): Promise<LensAssessmentRecord> => {
-    const response = await axiosInstance.get<ApiResponse<LensAssessmentRecord>>(
-      `/v1/lens/assessments/${assessmentId}`
-    )
-    return response.data.data
+    activityId: string,
+    optionValue: ResponseCode,
+    personId?: string
+  ): Promise<void> => {
+    await axiosInstance.post('/v1/responses/submit-answer', {
+      activityId,
+      optionValue,
+      scoringModel: 'EVIDENCE_STEP',
+      ...(personId && { personId }),
+    })
   },
 }
