@@ -20,6 +20,7 @@ import { useTheme } from '@/contexts/ThemeContext'
 import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation'
 import type { FocusPosition } from '@/hooks/useKeyboardNavigation'
 import { assessmentsApi } from '@/services/assessmentsApi'
+import { authService } from '@/services/authService'
 import { Assessment } from '@/types'
 import type { DotData } from '@/types/dot'
 import { themeDot } from '@/lib/themeDot'
@@ -66,11 +67,12 @@ function Home() {
     }
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('authToken')
+  const handleLogout = useCallback(() => {
+    authService.logout()
     sessionStorage.clear()
+    queryClient.clear()
     navigate('/login')
-  }
+  }, [navigate, queryClient])
 
   const handleActivate = useCallback(
     (position: FocusPosition) => {
@@ -92,14 +94,10 @@ function Home() {
             const ri = Math.floor(Math.random() * assessments.length)
             navigate(assessmentPath(assessments[ri]))
           }
-        } else if (index === 2) {
-          localStorage.removeItem('authToken')
-          sessionStorage.clear()
-          navigate('/login')
-        }
+        } else if (index === 2) handleLogout()
       }
     },
-    [assessments, navigate, toggleTheme, handleReset]
+    [assessments, navigate, toggleTheme, handleReset, handleLogout]
   )
 
   const { isFocused } = useKeyboardNavigation({

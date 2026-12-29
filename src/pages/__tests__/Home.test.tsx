@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { QueryClient } from '@tanstack/react-query'
 import { render } from '../../test/utils'
 import Home from '../person/Home'
 import { assessmentsApi } from '../../services/assessmentsApi'
@@ -67,6 +68,45 @@ describe('Home Page', () => {
     expect(navigate).toHaveBeenLastCalledWith('/lens')
     fireEvent.click(screen.getByLabelText('Other Card'))
     expect(navigate).toHaveBeenLastCalledWith('/assessment/other-id/start')
+  })
+
+  it.each([
+    ['click', () => fireEvent.click(screen.getByLabelText('Logout'))],
+    [
+      'keyboard',
+      () => {
+        for (let i = 0; i < 3; i++) fireEvent.keyDown(window, { key: 'Tab' })
+        fireEvent.keyDown(window, { key: 'Enter' })
+      },
+    ],
+  ])('signs out and clears saved data by %s', async (_how, logOut) => {
+    vi.mocked(assessmentsApi.fetchAssessments).mockResolvedValueOnce([])
+    const clearCache = vi.spyOn(QueryClient.prototype, 'clear')
+    const personal = [
+      'auth_token',
+      'auth_user',
+      'aadhya-user-name',
+      'presentation-current-slide-aadhya-activity-state-a1',
+      'presentation-visited-slides-aadhya-activity-state-a1',
+    ]
+    personal.forEach(key => localStorage.setItem(key, '"x"'))
+    localStorage.setItem('i18nextLng', 'hi')
+    sessionStorage.setItem('chosen-student-t1', 's1')
+    render(<Home />)
+    await screen.findByLabelText('Vision Showcase')
+    clearCache.mockClear()
+
+    logOut()
+
+    expect(navigate).toHaveBeenLastCalledWith('/login')
+    expect(personal.filter(key => localStorage.getItem(key) !== null)).toEqual(
+      []
+    )
+    expect(sessionStorage.length).toBe(0)
+    expect(clearCache).toHaveBeenCalledTimes(1)
+    // The language belongs to the device, not to the person
+    expect(localStorage.getItem('i18nextLng')).toBe('hi')
+    clearCache.mockRestore()
   })
 
   it('renders error alert when loading assessments fails', async () => {
