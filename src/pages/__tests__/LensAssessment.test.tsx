@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LensAssessment from '../person/LensAssessment'
+import StudentGate from '@/components/auth/StudentGate'
 import { StudentContext } from '@/contexts/StudentContext'
 import { ApiError } from '@/lib/axios'
 import { authService } from '@/services/authService'
@@ -109,6 +111,47 @@ describe('Lens page', () => {
     expect(await screen.findByText('Strong note')).toBeInTheDocument()
     expect(educatorApi.fetchLensResults).toHaveBeenCalledWith('s1')
     expect(screen.queryByText(/·|undefined/)).toBeNull()
+  })
+
+  it('never shows a parent the numbers cached for a teacher on the same tab', async () => {
+    const user = userEvent.setup()
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const signedInAs = (id: string, role: string) => {
+      vi.mocked(authService.getUser).mockReturnValue({ ...student, id, role })
+      sessionStorage.setItem(`chosen-student-${id}`, 's1')
+    }
+    vi.mocked(educatorApi.fetchMyChildren).mockResolvedValue([
+      { ...student, hasAccess: true },
+    ])
+    vi.mocked(educatorApi.fetchLensResults).mockResolvedValue(results(77.3))
+    signedInAs('t1', 'TEACHER')
+    const teacher = render(
+      <QueryClientProvider client={client}>
+        <StudentGate answering>old page</StudentGate>
+      </QueryClientProvider>
+    )
+    await screen.findByText('old page')
+    await vi.waitFor(() => expect(client.isFetching()).toBe(0))
+    teacher.unmount()
+
+    // The parent's own results are still loading
+    vi.mocked(educatorApi.fetchLensResults).mockReturnValue(
+      new Promise(() => {})
+    )
+    signedInAs('p1', 'PARENT')
+    render(
+      <QueryClientProvider client={client}>
+        <StudentGate answering='new-scoring'>
+          <LensAssessment />
+        </StudentGate>
+      </QueryClientProvider>
+    )
+    await user.click(await agree())
+    await user.click(screen.getByRole('button', { name: 'Finish' }))
+    expect(await screen.findByText('Loading results...')).toBeInTheDocument()
+    expect(screen.queryByText(/77/)).toBeNull()
   })
 
   it('says the answers wait for the switch while the old scoring is on', async () => {

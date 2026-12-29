@@ -41,7 +41,7 @@ function StudentGate({
   const students = list.data?.filter(s => s.hasAccess) ?? []
   const student = students.find(s => s.id === chosenId)
   const results = useQuery({
-    queryKey: ['lens-results', student?.id],
+    queryKey: ['lens-results', user?.id, student?.id],
     queryFn: () => educatorApi.fetchLensResults(student!.id),
     enabled: answering === true && !!student,
   })

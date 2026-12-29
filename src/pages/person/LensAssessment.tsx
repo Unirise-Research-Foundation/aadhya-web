@@ -14,7 +14,7 @@ const errorText = (err: unknown) =>
 
 function LensResults({ personId }: { personId: string }) {
   const { data, error } = useQuery({
-    queryKey: ['lens-results', personId],
+    queryKey: ['lens-results', authService.getUser()?.id, personId],
     queryFn: () => educatorApi.fetchLensResults(personId),
     // The answers just given must be in it
     staleTime: 0,
