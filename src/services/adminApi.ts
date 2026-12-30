@@ -21,11 +21,24 @@ export interface ScoreChangeRequest {
   rejectedReason: string | null
 }
 
+const PAGE_SIZE = 1000
+
 export const adminApi = {
-  // shortcut: the first 1000 accounts, add a search when there are more
   fetchPersons: async (): Promise<PersonSummary[]> => {
-    const response = await axiosInstance.get('/v1/persons?page=1&limit=1000')
-    return response.data.data.data
+    // By id: a new account moves people to the next page while we load
+    const people = new Map<string, PersonSummary>()
+    let total = 0
+    let page = 0
+    do {
+      page += 1
+      const response = await axiosInstance.get(
+        `/v1/persons?page=${page}&limit=${PAGE_SIZE}`
+      )
+      const result = response.data.data
+      total = result.total
+      for (const person of result.data) people.set(person.id, person)
+    } while (page * PAGE_SIZE < total)
+    return [...people.values()]
   },
 
   fetchScoreChanges: async (
