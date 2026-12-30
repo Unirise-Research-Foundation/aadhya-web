@@ -7,6 +7,7 @@ import { authService } from '@/services/authService'
 vi.mock('@/services/authService')
 vi.mock('@/services/educatorApi')
 vi.mock('@/pages/person/Home', () => ({ default: () => 'home page' }))
+vi.mock('@/pages/person/Sajag', () => ({ default: () => 'careers report' }))
 vi.mock('@/pages/educator/Dashboard', () => ({ default: () => 'teacher home' }))
 vi.mock('@/pages/educator/Children', () => ({ default: () => 'children' }))
 vi.mock('@/pages/educator/ChildProfile', () => ({ default: () => 'student' }))
@@ -34,6 +35,11 @@ describe('dashboard access', () => {
     ['TEACHER', `${LIST}/x/activities/a/edit`, 'home page'],
     ['PARENT', LIST, 'home page'],
     ['STUDENT', LIST, 'home page'],
+    ['URF_ADMIN', '/sajag', 'careers report'],
+    ['TEACHER', '/sajag', 'home page'],
+    ['PARENT', '/sajag', 'home page'],
+    ['STUDENT', '/sajag', 'home page'],
+    ['EMPLOYER', '/sajag', 'home page'],
   ])('%s opening %s gets %s', async (role, path, text) => {
     vi.mocked(authService.isAuthenticated).mockReturnValue(true)
     vi.mocked(authService.getUser).mockReturnValue({

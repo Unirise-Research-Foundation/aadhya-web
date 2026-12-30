@@ -90,7 +90,7 @@ nginx.conf                     # Production Nginx config (SPA fallback, caching,
 | `/assessment/:id/thank-you`            | Completion page                                                | Protected |
 | `/pehachan`                            | Pehchan module                                                 | Protected |
 | `/lens`                                | Lens page; saves answers for the new scoring (`EVIDENCE_STEP`) | Protected |
-| `/sajag`                               | Sajag module                                                   | Protected |
+| `/sajag`                               | Sajag module; raw scores of one fixed student                  | URF admin |
 
 ## Environment Variables
 

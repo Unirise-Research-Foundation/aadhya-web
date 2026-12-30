@@ -303,9 +303,10 @@ function AppRouter() {
       <Route
         path='/sajag'
         element={
-          <ProtectedRoute>
+          // Shows the raw scores of one fixed student
+          <AdminRoute>
             <Sajag />
-          </ProtectedRoute>
+          </AdminRoute>
         }
       />
       <Route
