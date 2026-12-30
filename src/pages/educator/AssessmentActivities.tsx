@@ -24,10 +24,11 @@ import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { IconPicker } from '@/components/ui/icon-picker'
 import { EmojiPicker } from '@/components/ui/emoji-picker'
+import LoadError from '@/components/LoadError'
 import { isUrfAdmin } from '@/lib/roles'
 import { authService } from '@/services/authService'
 import { educatorApi } from '@/services/educatorApi'
-import { DOMAINS, ATTRIBUTES } from '@/constants/activity-constants'
+import { DOMAINS, ATTRIBUTES_BY_DOMAIN } from '@/constants/activity-constants'
 import type { Activity, ActivityOption } from '@/types/activities'
 
 const ACTIVITY_TYPES = [
@@ -91,6 +92,7 @@ export default function AssessmentActivities() {
   const [activities, setActivities] = useState<Activity[]>([])
   const [assessmentName, setAssessmentName] = useState('')
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [formData, setFormData] = useState<FormData>(emptyForm)
   const [submitting, setSubmitting] = useState(false)
@@ -99,6 +101,7 @@ export default function AssessmentActivities() {
     if (!assessmentId) return
     try {
       setLoading(true)
+      setFailed(false)
       const [activitiesData, assessmentData] = await Promise.all([
         educatorApi.fetchActivities(assessmentId),
         educatorApi.fetchAssessmentById(assessmentId),
@@ -107,6 +110,7 @@ export default function AssessmentActivities() {
       setAssessmentName(assessmentData?.name || 'Assessment')
     } catch (err) {
       console.error('Failed to load activities:', err)
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -115,6 +119,8 @@ export default function AssessmentActivities() {
   useEffect(() => {
     loadData()
   }, [loadData])
+
+  const attributes = ATTRIBUTES_BY_DOMAIN[formData.domain] ?? []
 
   const openAdd = () => {
     setFormData({
@@ -156,7 +162,7 @@ export default function AssessmentActivities() {
     setSubmitting(true)
     try {
       const domainDisplay =
-        ATTRIBUTES.find(a => a.value === formData.attribute)?.label ||
+        attributes.find(a => a.value === formData.attribute)?.label ||
         formData.attribute
 
       const numberedOptions: ActivityOption[] = formData.options.map(
@@ -213,6 +219,8 @@ export default function AssessmentActivities() {
       </div>
     )
   }
+
+  if (failed) return <LoadError what='Activities' onRetry={loadData} />
 
   return (
     <div>
@@ -357,7 +365,11 @@ export default function AssessmentActivities() {
                 id='act-domain'
                 value={formData.domain}
                 onChange={e =>
-                  setFormData(f => ({ ...f, domain: e.target.value }))
+                  setFormData(f => ({
+                    ...f,
+                    domain: e.target.value,
+                    attribute: '',
+                  }))
                 }
                 className={selectClass}
                 required
@@ -384,7 +396,7 @@ export default function AssessmentActivities() {
                 <option value='' disabled>
                   Select...
                 </option>
-                {ATTRIBUTES.map(a => (
+                {attributes.map(a => (
                   <option key={a.value} value={a.value}>
                     {a.label}
                   </option>

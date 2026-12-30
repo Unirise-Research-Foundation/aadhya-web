@@ -21,6 +21,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import LoadError from '@/components/LoadError'
 import { isUrfAdmin } from '@/lib/roles'
 import { authService } from '@/services/authService'
 import { educatorApi } from '@/services/educatorApi'
@@ -32,6 +33,7 @@ export default function Assessments() {
   const canEdit = isUrfAdmin(authService.getUser()?.role)
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Assessment | null>(null)
   const [formData, setFormData] = useState({
@@ -45,10 +47,12 @@ export default function Assessments() {
   const loadAssessments = useCallback(async () => {
     try {
       setLoading(true)
+      setFailed(false)
       const data = await educatorApi.fetchAssessments()
       setAssessments(data)
     } catch (err) {
       console.error('Failed to load assessments:', err)
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -110,6 +114,8 @@ export default function Assessments() {
       </div>
     )
   }
+
+  if (failed) return <LoadError what='Assessments' onRetry={loadAssessments} />
 
   return (
     <div>

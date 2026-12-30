@@ -13,6 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ApiError } from '@/lib/axios'
+import { OLD_LINK_TEXT } from '@/lib/roles'
 import { educatorApi, type LensReport } from '@/services/educatorApi'
 
 interface ChildData {
@@ -37,17 +38,29 @@ function lensErrorMessage(err: unknown): string {
   return 'Lens results could not be loaded.'
 }
 
+function childErrorMessage(err: unknown): string {
+  const status = err instanceof ApiError ? err.status : undefined
+  if (status === 403) return OLD_LINK_TEXT
+  return status === 404
+    ? 'Child not found.'
+    : 'This student could not be loaded.'
+}
+
+/** New student, new page state: a late answer never lands on the next student's page. */
 export default function ChildProfile() {
   const { childId } = useParams<{ childId: string }>()
+  return <Profile key={childId} childId={childId!} />
+}
+
+function Profile({ childId }: { childId: string }) {
   const navigate = useNavigate()
   const [child, setChild] = useState<ChildData | null>(null)
   const [report, setReport] = useState<LensReport | null>(null)
+  const [childMessage, setChildMessage] = useState('')
   const [lensMessage, setLensMessage] = useState('')
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    if (!childId) return
-
     const load = async () => {
       const [childData, reportData] = await Promise.allSettled([
         educatorApi.fetchChildById(childId),
@@ -56,6 +69,8 @@ export default function ChildProfile() {
 
       if (childData.status === 'fulfilled') {
         setChild(childData.value)
+      } else {
+        setChildMessage(childErrorMessage(childData.reason))
       }
       if (reportData.status === 'fulfilled') {
         setReport(reportData.value)
@@ -78,7 +93,7 @@ export default function ChildProfile() {
   if (!child) {
     return (
       <div className='text-center py-20'>
-        <p className='text-muted-foreground'>Child not found.</p>
+        <p className='text-muted-foreground'>{childMessage}</p>
         <Button
           variant='outline'
           className='mt-4'

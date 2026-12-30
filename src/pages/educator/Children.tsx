@@ -8,19 +8,24 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import LoadError from '@/components/LoadError'
+import { OLD_LINK_TEXT } from '@/lib/roles'
 import { educatorApi, type Child } from '@/services/educatorApi'
 
 export default function Children() {
   const navigate = useNavigate()
   const [children, setChildren] = useState<Child[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const loadChildren = useCallback(async () => {
     try {
       setLoading(true)
+      setFailed(false)
       const data = await educatorApi.fetchMyChildren()
       setChildren(data)
     } catch (err) {
       console.error('Failed to load children:', err)
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -37,6 +42,8 @@ export default function Children() {
       </div>
     )
   }
+
+  if (failed) return <LoadError what='Children' onRetry={loadChildren} />
 
   return (
     <div>
@@ -65,10 +72,19 @@ export default function Children() {
               {children.map(child => (
                 <TableRow
                   key={child.id}
-                  className='cursor-pointer'
-                  onClick={() => navigate(`/dashboard/children/${child.id}`)}
+                  {...(child.hasAccess !== false && {
+                    className: 'cursor-pointer',
+                    onClick: () => navigate(`/dashboard/children/${child.id}`),
+                  })}
                 >
-                  <TableCell className='font-medium'>{child.name}</TableCell>
+                  <TableCell className='font-medium'>
+                    {child.name}
+                    {child.hasAccess === false && (
+                      <p className='whitespace-normal text-xs font-normal text-muted-foreground'>
+                        {OLD_LINK_TEXT}
+                      </p>
+                    )}
+                  </TableCell>
                   <TableCell className='text-muted-foreground'>
                     {child.username}
                   </TableCell>
