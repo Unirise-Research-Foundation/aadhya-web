@@ -5,6 +5,9 @@ import type { User, AuthResponse, ApiResponse } from '@/types'
 // Token management
 const TOKEN_KEY = 'auth_token'
 const USER_KEY = 'auth_user'
+// Saved per person: the typed name and the place in each set of slides
+const PERSONAL_KEY =
+  /^(aadhya-user-name$|presentation-(current|visited)-slides?-)/
 
 export const authService = {
   // Login
@@ -66,6 +69,9 @@ export const authService = {
   logout: (): void => {
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(USER_KEY)
+    Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i))
+      .filter(key => key && PERSONAL_KEY.test(key))
+      .forEach(key => localStorage.removeItem(key))
   },
 
   // Get token

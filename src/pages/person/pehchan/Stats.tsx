@@ -19,6 +19,7 @@ import {
   Panel,
 } from '@/components/sections'
 import { Dot } from '@/components/dots/Dot'
+import { BandList } from '@/components/charts/BandList'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation'
 import type { FocusPosition } from '@/hooks/useKeyboardNavigation'
@@ -28,6 +29,11 @@ import {
   usePhysicalScores,
   toDisplayScores,
   topN,
+  bandSummary,
+  clearStrengths,
+  displayName,
+  physicalSummary,
+  topPhysicalAreas,
 } from '@/hooks/useProfileScores'
 
 function LoadingContent() {
@@ -94,7 +100,7 @@ function StatsMedia({
           ))}
         </div>
       </div>
-      <div>
+      <div hidden={physEntries.length === 0}>
         <h3 className='text-sm font-semibold text-muted-foreground mb-2'>
           Physical Scores
         </h3>
@@ -143,19 +149,27 @@ function Stats() {
   )
 
   const topIntelligence = useMemo(
-    () => (intScores ? topN(intScores, 1) : []),
-    [intScores]
+    () =>
+      intScores
+        ? topN(intScores, 1)
+        : clearStrengths(intQuery.data?.bands ?? [])
+            .slice(0, 1)
+            .map(b => displayName(b.legacyKey, 'intelligence')),
+    [intScores, intQuery.data]
   )
   const topPhysical = useMemo(
-    () => (physScores ? topN(physScores, 1) : []),
-    [physScores]
+    () => topPhysicalAreas(physQuery.data?.bands),
+    [physQuery.data]
   )
 
   const totalActivities = useMemo(() => {
-    const intCount = intScores ? Object.keys(intScores).length : 0
+    const intCount = intScores
+      ? Object.keys(intScores).length
+      : (intQuery.data?.bands ?? []).filter(b => b.band !== 'UNDER_RESEARCH')
+          .length
     const physCount = physScores ? Object.keys(physScores).length : 0
     return intCount + physCount
-  }, [intScores, physScores])
+  }, [intScores, physScores, intQuery.data])
 
   const isLoading = intQuery.isLoading || physQuery.isLoading
   const hasError = intQuery.isError || physQuery.isError
@@ -217,8 +231,12 @@ function Stats() {
     { ...themeDot(theme, toggleTheme), isFocused: isFocused('header', 2) },
   ]
 
+  const bands = intQuery.data?.bands
+
   const buildLargeText = (): string[] => {
-    const parts: string[] = []
+    const physical = physicalSummary(physQuery.data?.bands)
+    if (bands) return [...bandSummary(bands), physical]
+    const parts: string[] = [physical]
     parts.push(
       `You have completed assessments across ${totalActivities} domains.`
     )
@@ -232,9 +250,7 @@ function Stats() {
         `Your strongest physical area is ${topPhysical[0]}. This represents your most developed physical capability.`
       )
     }
-    parts.push(
-      'The bar charts show your detailed scores across all intelligence and physical domains.'
-    )
+    parts.push('The bar charts show your detailed scores in each area.')
     return parts
   }
 
@@ -243,15 +259,16 @@ function Stats() {
     icon: BarChart3,
     label: 'Statistics',
     title: 'Your Statistics',
-    subtitle:
-      'A detailed breakdown of your performance across all assessments',
+    subtitle: 'A detailed breakdown of your performance across all assessments',
     largeText: isLoading || hasError ? [] : buildLargeText(),
     media: isLoading ? (
       <LoadingContent />
     ) : hasError ? (
       <ErrorContent message={errorMessage} onRetry={handleRetry} />
-    ) : intScores && physScores ? (
-      <StatsMedia intScores={intScores} physScores={physScores} />
+    ) : bands ? (
+      <BandList bands={bands} />
+    ) : intScores ? (
+      <StatsMedia intScores={intScores} physScores={physScores ?? {}} />
     ) : (
       <LoadingContent />
     ),
@@ -288,7 +305,7 @@ function Stats() {
       tinyText: isLoading ? '…' : topPhysical[0] || '—',
       smallText: topPhysical[0]
         ? `${topPhysical[0]} is your strongest physical area.`
-        : 'Complete assessments to see your top physical area.',
+        : physicalSummary(physQuery.data?.bands),
       isFocused: isFocused('content', 2, 'panel'),
     },
   ]
@@ -318,7 +335,10 @@ function Stats() {
       <FluidContentPanel
         layoutId='pehchan-stats'
         content={
-          <main aria-label='Statistics' className='h-full w-full overflow-hidden'>
+          <main
+            aria-label='Statistics'
+            className='h-full w-full overflow-hidden'
+          >
             <Dot data={statsContent} />
           </main>
         }

@@ -22,6 +22,7 @@ import {
   Panel,
 } from '@/components/sections'
 import { Dot } from '@/components/dots/Dot'
+import { BandList } from '@/components/charts/BandList'
 import { useTheme } from '@/contexts/ThemeContext'
 import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation'
 import type { FocusPosition } from '@/hooks/useKeyboardNavigation'
@@ -31,6 +32,9 @@ import {
   usePhysicalScores,
   toDisplayScores,
   topN,
+  bandSummary,
+  physicalSummary,
+  topPhysicalAreas,
 } from '@/hooks/useProfileScores'
 
 function buildRadarDiagram(
@@ -148,8 +152,8 @@ function Dashboard() {
     [intScores]
   )
   const topPhysical = useMemo(
-    () => (physScores ? topN(physScores, 3) : []),
-    [physScores]
+    () => topPhysicalAreas(physQuery.data?.bands),
+    [physQuery.data]
   )
 
   const isLoading = intQuery.isLoading || physQuery.isLoading
@@ -220,8 +224,12 @@ function Dashboard() {
     { ...themeDot(theme, toggleTheme), isFocused: isFocused('header', 2) },
   ]
 
+  const bands = intQuery.data?.bands
+
   const buildLargeText = (): string[] => {
-    const parts: string[] = []
+    const physical = physicalSummary(physQuery.data?.bands)
+    if (bands) return [...bandSummary(bands), physical]
+    const parts: string[] = [physical]
     if (topIntelligence.length >= 3) {
       parts.push(
         `Your top intelligence strengths are ${topIntelligence[0]}, ${topIntelligence[1]}, and ${topIntelligence[2]}. These areas represent where you learn most naturally and effectively. Leaning into these strengths can help you tackle new challenges with confidence.`
@@ -233,7 +241,7 @@ function Dashboard() {
       )
     }
     parts.push(
-      'The radar chart shows your complete profile across both domains. Use it to identify areas of strength and opportunities for growth.'
+      'The radar chart shows your profile. Use it to identify areas of strength and opportunities for growth.'
     )
     return parts
   }
@@ -250,10 +258,12 @@ function Dashboard() {
       <LoadingContent />
     ) : hasError ? (
       <ErrorContent message={errorMessage} onRetry={handleRetry} />
-    ) : intScores && physScores ? (
+    ) : bands ? (
+      <BandList bands={bands} />
+    ) : intScores ? (
       <MermaidRadar
         intScores={intScores}
-        physScores={physScores}
+        physScores={physScores ?? {}}
         theme={theme}
       />
     ) : (

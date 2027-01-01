@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { loginFormSchema } from '../../schemas/formSchemas'
 import { authService } from '../../services/authService'
+import { isEducator } from '../../lib/roles'
 
 function LoginForm() {
   const { t } = useTranslation()
@@ -28,7 +29,8 @@ function LoginForm() {
       await authService.login(data.username, data.password)
       reset()
       const user = authService.getUser()
-      navigate(user?.role === 'educator' ? '/dashboard' : '/')
+      if (user?.role === 'URF_ADMIN') navigate('/admin/score-changes')
+      else navigate(isEducator(user?.role) ? '/dashboard' : '/')
     } catch (error) {
       console.error('Login error:', error)
       alert(error.message || t('login.form.error') || 'Login failed')

@@ -1,8 +1,11 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Users, ClipboardList, TrendingUp } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import LoadError from '@/components/LoadError'
+import { OLD_LINK_TEXT } from '@/lib/roles'
 import { educatorApi, type Child } from '@/services/educatorApi'
+import { cn } from '@/lib/utils'
 import type { Assessment } from '@/types'
 
 export default function Dashboard() {
@@ -10,24 +13,29 @@ export default function Dashboard() {
   const [children, setChildren] = useState<Child[]>([])
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      setLoading(true)
+      setFailed(false)
+      const [childrenData, assessmentsData] = await Promise.all([
+        educatorApi.fetchMyChildren(),
+        educatorApi.fetchAssessments(),
+      ])
+      setChildren(childrenData)
+      setAssessments(assessmentsData)
+    } catch (err) {
+      console.error('Failed to load dashboard data:', err)
+      setFailed(true)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const [childrenData, assessmentsData] = await Promise.all([
-          educatorApi.fetchMyChildren(),
-          educatorApi.fetchAssessments(),
-        ])
-        setChildren(childrenData)
-        setAssessments(assessmentsData)
-      } catch (err) {
-        console.error('Failed to load dashboard data:', err)
-      } finally {
-        setLoading(false)
-      }
-    }
     load()
-  }, [])
+  }, [load])
 
   if (loading) {
     return (
@@ -36,6 +44,8 @@ export default function Dashboard() {
       </div>
     )
   }
+
+  if (failed) return <LoadError what='The dashboard' onRetry={load} />
 
   const stats = [
     {
@@ -107,14 +117,27 @@ export default function Dashboard() {
                 {children.slice(0, 5).map(child => (
                   <div
                     key={child.id}
-                    className='flex items-center justify-between rounded-md border p-3 cursor-pointer hover:bg-accent/50 transition-colors'
-                    onClick={() => navigate(`/dashboard/children/${child.id}`)}
+                    className={cn(
+                      'flex items-center justify-between rounded-md border p-3',
+                      child.hasAccess !== false &&
+                        'cursor-pointer hover:bg-accent/50 transition-colors'
+                    )}
+                    onClick={
+                      child.hasAccess === false
+                        ? undefined
+                        : () => navigate(`/dashboard/children/${child.id}`)
+                    }
                   >
                     <div>
                       <p className='text-sm font-medium'>{child.name}</p>
                       <p className='text-xs text-muted-foreground'>
                         Born {child.yob}
                       </p>
+                      {child.hasAccess === false && (
+                        <p className='text-xs text-muted-foreground'>
+                          {OLD_LINK_TEXT}
+                        </p>
+                      )}
                     </div>
                   </div>
                 ))}

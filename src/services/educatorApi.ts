@@ -7,12 +7,42 @@ export interface Child {
   yob: number
   role: string
   createdAt: string
+  /** False for old links, which are listed but give no rights. */
+  hasAccess?: boolean
 }
 
-export interface ChildStats {
-  totalResponses: number
-  averageScore: number
-  domains: Record<string, number>
+/** One intelligence from the Lens results; `score` only for people who may see it. */
+export interface LensBand {
+  legacyKey: string
+  band: string
+  bandLabel: string
+  guidance: string
+  top3: boolean
+  score?: number | null
+}
+
+export interface LensResults {
+  scoringModel: 'LEGACY_SUM' | 'EVIDENCE_STEP'
+  results: LensBand[]
+}
+
+/** Physical bands; the server sends `score` only to people who may see it. */
+export interface PhysicalResults {
+  scoringModel: 'LEGACY_SUM' | 'EVIDENCE_STEP'
+  results: (Omit<LensBand, 'legacyKey' | 'top3'> & { attribute: string })[]
+}
+
+/** Lens report; the server leaves out numbers and bands the viewer may not see. */
+export interface LensReport {
+  totalActiveStatements: number
+  answeredCount?: number
+  domains: {
+    legacyKey: string
+    score: number | null
+    bandLabel: string | null
+    guidance: string | null
+    reCheckDue: boolean
+  }[]
 }
 
 export const educatorApi = {
@@ -22,45 +52,24 @@ export const educatorApi = {
     return Array.isArray(result) ? result : []
   },
 
-  addChild: async (data: { name: string; yob: number }): Promise<Child> => {
-    const response = await axiosInstance.post('/v1/persons/add-child', data)
-    return response.data.data ?? response.data
-  },
-
-  updateChild: async (
-    childId: string,
-    data: { name?: string; yob?: number }
-  ): Promise<Child> => {
-    const response = await axiosInstance.put(`/v1/persons/${childId}`, data)
-    return response.data.data ?? response.data
-  },
-
-  deleteChild: async (childId: string): Promise<void> => {
-    await axiosInstance.delete(`/v1/persons/${childId}`)
-  },
-
   fetchChildById: async (childId: string) => {
     const response = await axiosInstance.get(`/v1/persons/${childId}`)
     return response.data.data ?? response.data
   },
 
-  fetchChildStats: async (personId: string): Promise<ChildStats> => {
-    const response = await axiosInstance.get(
-      `/v1/responses/person/${personId}/stats`
-    )
-    return response.data.data || response.data
+  fetchLensReport: async (personId: string): Promise<LensReport> => {
+    const response = await axiosInstance.get(`/v1/lens/${personId}/report`)
+    return response.data.data ?? response.data
   },
 
-  fetchChildResponses: async (personId: string) => {
-    const response = await axiosInstance.get(`/v1/responses/person/${personId}`)
-    return response.data.data || response.data
+  fetchLensResults: async (personId: string): Promise<LensResults> => {
+    const response = await axiosInstance.get(`/v1/lens/${personId}/results`)
+    return response.data.data ?? response.data
   },
 
-  fetchChildIntelligences: async (personId: string) => {
-    const response = await axiosInstance.get(
-      `/v1/activities/intelligences/${personId}`
-    )
-    return response.data.data || response.data
+  fetchPhysicalResults: async (personId: string): Promise<PhysicalResults> => {
+    const response = await axiosInstance.get(`/v1/lens/${personId}/physical`)
+    return response.data.data ?? response.data
   },
 
   fetchAssessments: async () => {

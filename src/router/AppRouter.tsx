@@ -18,12 +18,15 @@ import PlanLearningStyles from '../pages/person/pehchan/plan/LearningStyles'
 import PlanIntelligenceProfile from '../pages/person/pehchan/plan/IntelligenceProfile'
 import PlanAllStrengths from '../pages/person/pehchan/plan/AllStrengths'
 import Sajag from '../pages/person/Sajag'
+import LensAssessment from '../pages/person/LensAssessment'
 import Login from '../pages/common/Login'
 import Presentation from '../pages/common/Presentation'
 import Vision from '../pages/person/Vision'
 import NotFound from '../pages/common/NotFound'
 import ProtectedRoute from '../components/auth/ProtectedRoute'
+import StudentGate from '../components/auth/StudentGate'
 import EducatorRoute from '../components/auth/EducatorRoute'
+import AdminRoute from '../components/auth/AdminRoute'
 import DashboardLayout from '../components/layouts/DashboardLayout'
 import Dashboard from '../pages/educator/Dashboard'
 import Children from '../pages/educator/Children'
@@ -31,24 +34,46 @@ import ChildProfile from '../pages/educator/ChildProfile'
 import Assessments from '../pages/educator/Assessments'
 import AssessmentActivities from '../pages/educator/AssessmentActivities'
 import AdminActivityEditor from '../pages/educator/AdminActivityEditor'
+import ScoreChanges from '../pages/admin/ScoreChanges'
 
 function AppRouter() {
   return (
     <Routes>
       <Route path='/login' element={<Login />} />
 
-      {/* Educator dashboard routes */}
+      {/* Educator dashboard routes; URF admins only get the assessments */}
       <Route
         path='/dashboard'
         element={
-          <EducatorRoute>
+          <EducatorRoute allowAdmin>
             <DashboardLayout />
           </EducatorRoute>
         }
       >
-        <Route index element={<Dashboard />} />
-        <Route path='children' element={<Children />} />
-        <Route path='children/:childId' element={<ChildProfile />} />
+        <Route
+          index
+          element={
+            <EducatorRoute>
+              <Dashboard />
+            </EducatorRoute>
+          }
+        />
+        <Route
+          path='children'
+          element={
+            <EducatorRoute>
+              <Children />
+            </EducatorRoute>
+          }
+        />
+        <Route
+          path='children/:childId'
+          element={
+            <EducatorRoute>
+              <ChildProfile />
+            </EducatorRoute>
+          }
+        />
         <Route path='assessments' element={<Assessments />} />
         <Route
           path='assessments/:assessmentId/activities'
@@ -56,9 +81,22 @@ function AppRouter() {
         />
         <Route
           path='assessments/:assessmentId/activities/:activityId/edit'
-          element={<AdminActivityEditor />}
+          element={
+            <AdminRoute>
+              <AdminActivityEditor />
+            </AdminRoute>
+          }
         />
       </Route>
+
+      <Route
+        path='/admin/score-changes'
+        element={
+          <AdminRoute>
+            <ScoreChanges />
+          </AdminRoute>
+        }
+      />
 
       {/* Home page - main landing page after login */}
       <Route
@@ -85,7 +123,9 @@ function AppRouter() {
         path='/assessment/:assessmentId/start'
         element={
           <ProtectedRoute>
-            <AssessmentStart />
+            <StudentGate answering>
+              <AssessmentStart />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -94,7 +134,9 @@ function AppRouter() {
         path='/assessment/:assessmentId/activity/:activityId'
         element={
           <ProtectedRoute>
-            <Activities />
+            <StudentGate answering>
+              <Activities />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -103,7 +145,9 @@ function AppRouter() {
         path='/assessment/:assessmentId/thank-you'
         element={
           <ProtectedRoute>
-            <AssessmentThankYou />
+            <StudentGate answering>
+              <AssessmentThankYou />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -120,7 +164,9 @@ function AppRouter() {
         path='/pehachan/dashboard'
         element={
           <ProtectedRoute>
-            <PehchanDashboard />
+            <StudentGate>
+              <PehchanDashboard />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -128,7 +174,9 @@ function AppRouter() {
         path='/pehachan/dashboard/stats'
         element={
           <ProtectedRoute>
-            <PehchanStats />
+            <StudentGate>
+              <PehchanStats />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -136,7 +184,9 @@ function AppRouter() {
         path='/pehachan/dashboard/careers'
         element={
           <ProtectedRoute>
-            <CareersOverview />
+            <StudentGate>
+              <CareersOverview />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -144,7 +194,9 @@ function AppRouter() {
         path='/pehachan/dashboard/careers/intelligence-skills'
         element={
           <ProtectedRoute>
-            <IntelligenceSkills />
+            <StudentGate>
+              <IntelligenceSkills />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -152,7 +204,9 @@ function AppRouter() {
         path='/pehachan/dashboard/careers/skills-vocations'
         element={
           <ProtectedRoute>
-            <SkillsVocations />
+            <StudentGate>
+              <SkillsVocations />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -160,7 +214,9 @@ function AppRouter() {
         path='/pehachan/dashboard/careers/nsqf-roles'
         element={
           <ProtectedRoute>
-            <NsqfRoles />
+            <StudentGate>
+              <NsqfRoles />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -168,7 +224,9 @@ function AppRouter() {
         path='/pehachan/dashboard/plan'
         element={
           <ProtectedRoute>
-            <PlanOverview />
+            <StudentGate>
+              <PlanOverview />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -176,7 +234,9 @@ function AppRouter() {
         path='/pehachan/dashboard/plan/overview'
         element={
           <ProtectedRoute>
-            <PlanOverview />
+            <StudentGate>
+              <PlanOverview />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -184,7 +244,9 @@ function AppRouter() {
         path='/pehachan/dashboard/plan/strengths'
         element={
           <ProtectedRoute>
-            <PlanTopStrengths />
+            <StudentGate>
+              <PlanTopStrengths />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -192,7 +254,9 @@ function AppRouter() {
         path='/pehachan/dashboard/plan/styles'
         element={
           <ProtectedRoute>
-            <PlanLearningStyles />
+            <StudentGate>
+              <PlanLearningStyles />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -200,7 +264,9 @@ function AppRouter() {
         path='/pehachan/dashboard/plan/profile'
         element={
           <ProtectedRoute>
-            <PlanIntelligenceProfile />
+            <StudentGate>
+              <PlanIntelligenceProfile />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -208,7 +274,9 @@ function AppRouter() {
         path='/pehachan/dashboard/plan/growth'
         element={
           <ProtectedRoute>
-            <PlanAllStrengths />
+            <StudentGate>
+              <PlanAllStrengths />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -216,7 +284,9 @@ function AppRouter() {
         path='/pehachan/intelligence/:attribute?'
         element={
           <ProtectedRoute>
-            <PehchanIntelligence />
+            <StudentGate>
+              <PehchanIntelligence />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
@@ -224,15 +294,28 @@ function AppRouter() {
         path='/pehachan/physical/:attribute?'
         element={
           <ProtectedRoute>
-            <PehchanPhysical />
+            <StudentGate>
+              <PehchanPhysical />
+            </StudentGate>
           </ProtectedRoute>
         }
       />
       <Route
         path='/sajag'
         element={
-          <ProtectedRoute>
+          // Shows the raw scores of one fixed student
+          <AdminRoute>
             <Sajag />
+          </AdminRoute>
+        }
+      />
+      <Route
+        path='/lens'
+        element={
+          <ProtectedRoute>
+            <StudentGate answering='new-scoring'>
+              <LensAssessment />
+            </StudentGate>
           </ProtectedRoute>
         }
       />

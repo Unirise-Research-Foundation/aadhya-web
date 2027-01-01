@@ -12,6 +12,7 @@ import { Dot } from '@/components/dots/Dot'
 import { Media } from '@/components/blocks/content/Media'
 import { mapActivitiesToDotData } from '@/lib/mapActivityToPresentationItem'
 import type { ApiActivity } from '@/lib/mapActivityToPresentationItem'
+import { useChosenStudent } from '@/contexts/StudentContext'
 import { useSlideState } from '@/hooks/useSlideState'
 import { useTheme } from '@/contexts/ThemeContext'
 import {
@@ -35,12 +36,17 @@ export default function Activities() {
   const { assessmentId, activityId } = useParams<{ assessmentId: string; activityId: string }>()
   const navigate = useNavigate()
   const { theme, toggleTheme } = useTheme()
+  const studentId = useChosenStudent()?.id
+  const [saveError, setSaveError] = useState<string | null>(null)
 
   const [rawActivities, setRawActivities] = useState<ApiActivity[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [answers, setAnswers] = useState<Record<string, number>>({})
   const [reloadKey, setReloadKey] = useState(0)
+  const savedAnswersRef = useRef<Record<string, number>>({})
+  const lastClickRef = useRef<Record<string, number>>({})
+  const lastSaveRef = useRef(Promise.resolve())
   const activityStartTimesRef = useRef<Record<string, number>>({})
   const setFocusRef = useRef<((pos: FocusPosition) => void) | undefined>(
     undefined
@@ -66,7 +72,7 @@ export default function Activities() {
         setError(null)
         const [activitiesRes, responsesRes] = await Promise.all([
           activitiesApi.fetchActivities(100, 1, assessmentId),
-          activitiesApi.fetchMyResponses(),
+          activitiesApi.fetchMyResponses(studentId),
         ])
         const data =
           (
@@ -81,6 +87,7 @@ export default function Activities() {
 
         const responsesData =
           (responsesRes as { data?: unknown[] }).data ?? responsesRes
+        savedAnswersRef.current = {}
         if (Array.isArray(responsesData) && responsesData.length > 0) {
           const saved: Record<string, number> = {}
           responsesData.forEach(
@@ -94,11 +101,13 @@ export default function Activities() {
                 r.responseData?.optionValue !== null &&
                 r.responseData?.optionValue !== undefined
               ) {
-                saved[r.activityId] = r.responseData.optionValue
+                // Newest first: keep the latest answer to each question
+                saved[r.activityId] ??= r.responseData.optionValue
               }
             }
           )
-          setAnswers(saved)
+          savedAnswersRef.current = saved
+          setAnswers({ ...saved })
         }
       } catch (err) {
         console.error('Error loading activities:', err)
@@ -108,7 +117,7 @@ export default function Activities() {
       }
     }
     load()
-  }, [assessmentId, reloadKey])
+  }, [assessmentId, reloadKey, studentId])
 
   const dotDataItems = useMemo(
     () => mapActivitiesToDotData(rawActivities),
@@ -116,7 +125,12 @@ export default function Activities() {
   )
 
   const { currentSlideIndex, goToSlide, nextSlide, isVisited, resetState } =
-    useSlideState(dotDataItems.length, `aadhya-activity-state-${assessmentId}`)
+    useSlideState(
+      dotDataItems.length,
+      studentId
+        ? `aadhya-activity-state-${assessmentId}-${studentId}`
+        : `aadhya-activity-state-${assessmentId}`
+    )
 
   // If a specific activityId was requested in the URL, jump to it once activities load
   const initialActivityIdRef = useRef(activityId ?? null)
@@ -148,20 +162,40 @@ export default function Activities() {
   }, [resetState])
 
   const handleAnswerSelect = useCallback(
-    async (activityId: string, value: number) => {
+    (activityId: string, value: number) => {
       const startTime = activityStartTimesRef.current[activityId]
       const timeSpentSeconds = startTime
         ? Math.round((Date.now() - startTime) / 1000)
         : undefined
       setAnswers(prev => ({ ...prev, [activityId]: value }))
       setFocusRef.current?.({ section: 'content', zone: 'main', index: 0 })
-      try {
-        await activitiesApi.submitAnswer(activityId, value, timeSpentSeconds)
-      } catch (err) {
-        console.error('Error submitting answer:', err)
+      const click = (lastClickRef.current[activityId] ?? 0) + 1
+      lastClickRef.current[activityId] = click
+      const save = async () => {
+        try {
+          await activitiesApi.submitAnswer(
+            activityId,
+            value,
+            timeSpentSeconds,
+            studentId
+          )
+          savedAnswersRef.current[activityId] = value
+          setSaveError(null)
+        } catch (err) {
+          console.error('Error submitting answer:', err)
+          setSaveError((err as Error).message)
+          // A later click shows its own answer
+          if (lastClickRef.current[activityId] !== click) return
+          const saved = savedAnswersRef.current[activityId]
+          setAnswers(({ [activityId]: _unsaved, ...others }) =>
+            saved === undefined ? others : { ...others, [activityId]: saved }
+          )
+        }
       }
+      // One at a time, so that the last click is also the last one saved
+      lastSaveRef.current = lastSaveRef.current.then(save)
     },
-    []
+    [studentId]
   )
 
   const handleComplete = useCallback(() => {
@@ -484,6 +518,14 @@ export default function Activities() {
 
   return (
     <NavigationProvider value={navContextValue}>
+      {saveError && (
+        <p
+          role='alert'
+          className='fixed inset-x-4 bottom-4 z-50 rounded-lg border border-destructive bg-background p-3 text-center text-destructive'
+        >
+          Your answer was not saved. {saveError}
+        </p>
+      )}
       <FluidLayout
         layoutId={`activities-${assessmentId}`}
         defaultSizes={ACTIVITY_FLUID_SIZES}

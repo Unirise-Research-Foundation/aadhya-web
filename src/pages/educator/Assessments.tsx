@@ -21,13 +21,19 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
+import LoadError from '@/components/LoadError'
+import { isUrfAdmin } from '@/lib/roles'
+import { authService } from '@/services/authService'
 import { educatorApi } from '@/services/educatorApi'
 import type { Assessment } from '@/types'
 
 export default function Assessments() {
   const navigate = useNavigate()
+  // The server lets only URF admins change assessments
+  const canEdit = isUrfAdmin(authService.getUser()?.role)
   const [assessments, setAssessments] = useState<Assessment[]>([])
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editing, setEditing] = useState<Assessment | null>(null)
   const [formData, setFormData] = useState({
@@ -41,10 +47,12 @@ export default function Assessments() {
   const loadAssessments = useCallback(async () => {
     try {
       setLoading(true)
+      setFailed(false)
       const data = await educatorApi.fetchAssessments()
       setAssessments(data)
     } catch (err) {
       console.error('Failed to load assessments:', err)
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -107,19 +115,25 @@ export default function Assessments() {
     )
   }
 
+  if (failed) return <LoadError what='Assessments' onRetry={loadAssessments} />
+
   return (
     <div>
       <div className='flex items-center justify-between mb-6'>
         <div>
           <h1 className='text-3xl font-bold text-foreground'>Assessments</h1>
           <p className='text-muted-foreground mt-1'>
-            Create and manage assessments for your children.
+            {canEdit
+              ? 'Create and manage assessments.'
+              : 'Assessments for your children. A URF administrator manages them.'}
           </p>
         </div>
-        <Button onClick={openAdd}>
-          <Plus className='size-4' />
-          New Assessment
-        </Button>
+        {canEdit && (
+          <Button onClick={openAdd}>
+            <Plus className='size-4' />
+            New Assessment
+          </Button>
+        )}
       </div>
 
       {assessments.length === 0 ? (
@@ -127,10 +141,12 @@ export default function Assessments() {
           <p className='text-muted-foreground mb-4'>
             No assessments created yet.
           </p>
-          <Button onClick={openAdd}>
-            <Plus className='size-4' />
-            Create your first assessment
-          </Button>
+          {canEdit && (
+            <Button onClick={openAdd}>
+              <Plus className='size-4' />
+              Create your first assessment
+            </Button>
+          )}
         </div>
       ) : (
         <div className='border rounded-lg'>
@@ -162,6 +178,7 @@ export default function Assessments() {
                       <Button
                         variant='ghost'
                         size='icon-sm'
+                        aria-label={`View activities in ${assessment.name}`}
                         onClick={() =>
                           navigate(
                             `/dashboard/assessments/${assessment.id}/activities`
@@ -170,20 +187,24 @@ export default function Assessments() {
                       >
                         <ChevronRight className='size-4' />
                       </Button>
-                      <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        onClick={() => openEdit(assessment)}
-                      >
-                        <Pencil className='size-4' />
-                      </Button>
-                      <Button
-                        variant='ghost'
-                        size='icon-sm'
-                        onClick={() => handleDelete(assessment)}
-                      >
-                        <Trash2 className='size-4 text-destructive' />
-                      </Button>
+                      {canEdit && (
+                        <>
+                          <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            onClick={() => openEdit(assessment)}
+                          >
+                            <Pencil className='size-4' />
+                          </Button>
+                          <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            onClick={() => handleDelete(assessment)}
+                          >
+                            <Trash2 className='size-4 text-destructive' />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

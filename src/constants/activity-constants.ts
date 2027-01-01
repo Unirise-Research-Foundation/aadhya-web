@@ -60,7 +60,4 @@ export const ATTRIBUTES_BY_DOMAIN: Record<
   ],
 }
 
-// Legacy flat list (kept for backwards compatibility)
-export const ATTRIBUTES = ATTRIBUTES_BY_DOMAIN.intelligence
-
 export const ACTIVITY_TYPES = [{ value: 'mcq', label: 'MCQ' }] as const

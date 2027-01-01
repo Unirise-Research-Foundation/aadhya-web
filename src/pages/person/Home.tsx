@@ -20,9 +20,14 @@ import { useTheme } from '@/contexts/ThemeContext'
 import { useKeyboardNavigation } from '@/hooks/useKeyboardNavigation'
 import type { FocusPosition } from '@/hooks/useKeyboardNavigation'
 import { assessmentsApi } from '@/services/assessmentsApi'
+import { authService } from '@/services/authService'
 import { Assessment } from '@/types'
 import type { DotData } from '@/types/dot'
 import { themeDot } from '@/lib/themeDot'
+
+// Same code as LENS_ASSESSMENT_CODE on the server
+const assessmentPath = ({ id, code }: Assessment) =>
+  code === 'LENS_PEHCHAN_64' ? '/lens' : `/assessment/${id}/start`
 
 function Home() {
   const navigate = useNavigate()
@@ -54,23 +59,20 @@ function Home() {
     loadAssessments()
   }, [queryClient, loadAssessments])
 
-  const handleAssessmentClick = (assessmentId: string) => {
-    navigate(`/assessment/${assessmentId}/start`)
-  }
-
   const handleRandomAssessment = () => {
     if (assessments.length > 0) {
       const randomIndex = Math.floor(Math.random() * assessments.length)
       const randomAssessment = assessments[randomIndex]
-      navigate(`/assessment/${randomAssessment.id}/start`)
+      navigate(assessmentPath(randomAssessment))
     }
   }
 
-  const handleLogout = () => {
-    localStorage.removeItem('authToken')
+  const handleLogout = useCallback(() => {
+    authService.logout()
     sessionStorage.clear()
+    queryClient.clear()
     navigate('/login')
-  }
+  }, [navigate, queryClient])
 
   const handleActivate = useCallback(
     (position: FocusPosition) => {
@@ -84,22 +86,18 @@ function Home() {
           return
         }
         const assessment = assessments[index - 1]
-        if (assessment) navigate(`/assessment/${assessment.id}/start`)
+        if (assessment) navigate(assessmentPath(assessment))
       } else if (section === 'footer') {
         if (index === 0) navigate('/pehachan')
         else if (index === 1) {
           if (assessments.length > 0) {
             const ri = Math.floor(Math.random() * assessments.length)
-            navigate(`/assessment/${assessments[ri].id}/start`)
+            navigate(assessmentPath(assessments[ri]))
           }
-        } else if (index === 2) {
-          localStorage.removeItem('authToken')
-          sessionStorage.clear()
-          navigate('/login')
-        }
+        } else if (index === 2) handleLogout()
       }
     },
-    [assessments, navigate, toggleTheme, handleReset]
+    [assessments, navigate, toggleTheme, handleReset, handleLogout]
   )
 
   const { isFocused } = useKeyboardNavigation({
@@ -215,7 +213,7 @@ function Home() {
       largeText: assessment.description,
       ariaLabel: assessment.name,
       isFocused: isFocused('content', index + 1),
-      onClick: () => handleAssessmentClick(assessment.id),
+      onClick: () => navigate(assessmentPath(assessment)),
     })),
   ]
 

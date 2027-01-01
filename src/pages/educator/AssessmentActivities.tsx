@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Plus, Pencil, Trash2, X } from 'lucide-react'
+import type { IconName } from 'lucide-react/dynamic'
 import { Button } from '@/components/ui/button'
 import {
   Table,
@@ -23,8 +24,11 @@ import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { IconPicker } from '@/components/ui/icon-picker'
 import { EmojiPicker } from '@/components/ui/emoji-picker'
+import LoadError from '@/components/LoadError'
+import { isUrfAdmin } from '@/lib/roles'
+import { authService } from '@/services/authService'
 import { educatorApi } from '@/services/educatorApi'
-import { DOMAINS, ATTRIBUTES } from '@/constants/activity-constants'
+import { DOMAINS, ATTRIBUTES_BY_DOMAIN } from '@/constants/activity-constants'
 import type { Activity, ActivityOption } from '@/types/activities'
 
 const ACTIVITY_TYPES = [
@@ -83,9 +87,12 @@ const emptyForm: FormData = {
 export default function AssessmentActivities() {
   const { assessmentId } = useParams<{ assessmentId: string }>()
   const navigate = useNavigate()
+  // The server lets only URF admins change activities
+  const canEdit = isUrfAdmin(authService.getUser()?.role)
   const [activities, setActivities] = useState<Activity[]>([])
   const [assessmentName, setAssessmentName] = useState('')
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [formData, setFormData] = useState<FormData>(emptyForm)
   const [submitting, setSubmitting] = useState(false)
@@ -94,6 +101,7 @@ export default function AssessmentActivities() {
     if (!assessmentId) return
     try {
       setLoading(true)
+      setFailed(false)
       const [activitiesData, assessmentData] = await Promise.all([
         educatorApi.fetchActivities(assessmentId),
         educatorApi.fetchAssessmentById(assessmentId),
@@ -102,6 +110,7 @@ export default function AssessmentActivities() {
       setAssessmentName(assessmentData?.name || 'Assessment')
     } catch (err) {
       console.error('Failed to load activities:', err)
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -111,6 +120,8 @@ export default function AssessmentActivities() {
     loadData()
   }, [loadData])
 
+  const attributes = ATTRIBUTES_BY_DOMAIN[formData.domain] ?? []
+
   const openAdd = () => {
     setFormData({
       ...emptyForm,
@@ -118,7 +129,6 @@ export default function AssessmentActivities() {
     })
     setDialogOpen(true)
   }
-
 
   const updateOption = (
     idx: number,
@@ -152,13 +162,15 @@ export default function AssessmentActivities() {
     setSubmitting(true)
     try {
       const domainDisplay =
-        ATTRIBUTES.find(a => a.value === formData.attribute)?.label ||
+        attributes.find(a => a.value === formData.attribute)?.label ||
         formData.attribute
 
-      const numberedOptions: ActivityOption[] = formData.options.map((o, idx) => ({
-        ...o,
-        value: idx + 1,
-      }))
+      const numberedOptions: ActivityOption[] = formData.options.map(
+        (o, idx) => ({
+          ...o,
+          value: idx + 1,
+        })
+      )
 
       const payload = {
         type: formData.type,
@@ -208,6 +220,8 @@ export default function AssessmentActivities() {
     )
   }
 
+  if (failed) return <LoadError what='Activities' onRetry={loadData} />
+
   return (
     <div>
       <div className='flex items-center gap-4 mb-6'>
@@ -223,13 +237,17 @@ export default function AssessmentActivities() {
             {assessmentName}
           </h1>
           <p className='text-muted-foreground mt-1'>
-            Manage activities for this assessment.
+            {canEdit
+              ? 'Manage activities for this assessment.'
+              : 'Activities in this assessment. A URF administrator manages them.'}
           </p>
         </div>
-        <Button onClick={openAdd}>
-          <Plus className='size-4' />
-          Add Activity
-        </Button>
+        {canEdit && (
+          <Button onClick={openAdd}>
+            <Plus className='size-4' />
+            Add Activity
+          </Button>
+        )}
       </div>
 
       {activities.length === 0 ? (
@@ -237,10 +255,12 @@ export default function AssessmentActivities() {
           <p className='text-muted-foreground mb-4'>
             No activities in this assessment yet.
           </p>
-          <Button onClick={openAdd}>
-            <Plus className='size-4' />
-            Add first activity
-          </Button>
+          {canEdit && (
+            <Button onClick={openAdd}>
+              <Plus className='size-4' />
+              Add first activity
+            </Button>
+          )}
         </div>
       ) : (
         <div className='border rounded-lg'>
@@ -252,7 +272,9 @@ export default function AssessmentActivities() {
                 <TableHead>Attribute</TableHead>
                 <TableHead>Options</TableHead>
                 <TableHead>Media</TableHead>
-                <TableHead className='text-right'>Actions</TableHead>
+                {canEdit && (
+                  <TableHead className='text-right'>Actions</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -280,28 +302,30 @@ export default function AssessmentActivities() {
                         <span className='text-muted-foreground'>-</span>
                       )}
                     </TableCell>
-                    <TableCell className='text-right'>
-                      <div className='flex items-center justify-end gap-1'>
-                        <Button
-                          variant='ghost'
-                          size='icon-sm'
-                          onClick={() =>
-                            navigate(
-                              `/dashboard/assessments/${assessmentId}/activities/${activity.id}/edit`
-                            )
-                          }
-                        >
-                          <Pencil className='size-4' />
-                        </Button>
-                        <Button
-                          variant='ghost'
-                          size='icon-sm'
-                          onClick={() => handleDelete(activity)}
-                        >
-                          <Trash2 className='size-4 text-destructive' />
-                        </Button>
-                      </div>
-                    </TableCell>
+                    {canEdit && (
+                      <TableCell className='text-right'>
+                        <div className='flex items-center justify-end gap-1'>
+                          <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            onClick={() =>
+                              navigate(
+                                `/dashboard/assessments/${assessmentId}/activities/${activity.id}/edit`
+                              )
+                            }
+                          >
+                            <Pencil className='size-4' />
+                          </Button>
+                          <Button
+                            variant='ghost'
+                            size='icon-sm'
+                            onClick={() => handleDelete(activity)}
+                          >
+                            <Trash2 className='size-4 text-destructive' />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    )}
                   </TableRow>
                 )
               })}
@@ -313,9 +337,7 @@ export default function AssessmentActivities() {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className='max-w-2xl max-h-[85vh] overflow-y-auto'>
           <DialogHeader>
-            <DialogTitle>
-              Add Activity
-            </DialogTitle>
+            <DialogTitle>Add Activity</DialogTitle>
           </DialogHeader>
           <form onSubmit={handleSubmit} className='space-y-4'>
             <div className='space-y-2'>
@@ -343,7 +365,11 @@ export default function AssessmentActivities() {
                 id='act-domain'
                 value={formData.domain}
                 onChange={e =>
-                  setFormData(f => ({ ...f, domain: e.target.value }))
+                  setFormData(f => ({
+                    ...f,
+                    domain: e.target.value,
+                    attribute: '',
+                  }))
                 }
                 className={selectClass}
                 required
@@ -370,7 +396,7 @@ export default function AssessmentActivities() {
                 <option value='' disabled>
                   Select...
                 </option>
-                {ATTRIBUTES.map(a => (
+                {attributes.map(a => (
                   <option key={a.value} value={a.value}>
                     {a.label}
                   </option>
@@ -393,8 +419,10 @@ export default function AssessmentActivities() {
               <div className='space-y-2'>
                 <Label>Icon</Label>
                 <IconPicker
-                  value={formData.icon}
-                  onChange={name => setFormData(f => ({ ...f, icon: name }))}
+                  value={(formData.icon || undefined) as IconName | undefined}
+                  onValueChange={name =>
+                    setFormData(f => ({ ...f, icon: name }))
+                  }
                 />
               </div>
             </div>
